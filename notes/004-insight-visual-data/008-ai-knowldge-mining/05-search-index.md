@@ -13,9 +13,9 @@
 | `facetable` | Returns the distinct values for a facet list |
 | `retrievable` | Returned in results. On by default until you remove it. |
 
-- Full-text search uses Lucene. **Simple** matches the user's terms. **Full** adds filters, regular expressions, and the richer syntax.
+- Full-text search uses Lucene. **Simple** is the default and matches the user's terms. **Full** adds regular expressions and the richer syntax. A field restriction is never part of `search`. Both parsers take it as a separate OData `filter`.
 - `searchMode=any` (default) matches any term. `searchMode=all` requires every term. `comfortable hotel` with `any` hits either word; with `all` it hits only documents that contain both.
-- Query stages: parse (term, phrase in quotes, prefix such as `air*`), lexical analysis (lowercase, drop stop words, stem), retrieve, then score with TF/IDF.
+- Query stages: parse (term, phrase in quotes, prefix such as `air*`), lexical analysis (lowercase, drop stop words, stem), retrieve, then score. A service created after July 15, 2020 scores with **BM25**. BM25 is a TF/IDF-style ranker: a rare term, and a term that repeats in the document, scores higher. Older services still default to classic similarity.
 - OData `$filter` is **case-sensitive**. `author eq 'Reviewer'` does not match `reviewer`.
 - Default sort is the relevance score. `$orderby=last_modified desc` overrides it. The field must be sortable.
 
@@ -23,10 +23,11 @@
 
 Diagram from [Microsoft Learn](https://learn.microsoft.com/en-us/training/modules/ai-knowldge-mining/5-search-index?pivots=text) (CC BY 4.0).
 
-Simple syntax can put the filter in the search string. Full syntax uses `$filter`:
+`author='Reviewer'` inside `search` is more search text. It does not compare the `author` field. Put the predicate in `filter` for either query type:
 
 ```text
-search=London+author='Reviewer'
+search=London
+$filter=author eq 'Reviewer'
 queryType=Simple
 ```
 
@@ -80,7 +81,7 @@ In Search explorer, `*` returns every document (`count: true` adds `@odata.count
 
 `title` is the file name. `locations` and `keyPhrases` came from the skills in [04](04-ai-skills.md#lab-choose-the-enrichments). The last query keeps only brochures smaller than 380,000 bytes.
 
-Starter: [`search-app.py`](https://github.com/MicrosoftLearning/mslearn-ai-information-extraction/blob/a79b11a76caf9fa547d761e890b732a02bd53e56/Labfiles/04-knowledge-mining/search-app.py). The search loop is already written.
+Starter: [`search-app.py`](https://github.com/MicrosoftLearning/mslearn-ai-information-extraction/blob/a79b11a76caf9fa547d761e890b732a02bd53e56/Labfiles/04-knowledge-mining/search-app.py). The search loop is already written. It needs **Python 3.12 or later**: `print(f"...{document["title"]}")` reuses double quotes inside the f-string. On 3.11, change that field read to `document['title']` before the file will parse.
 
 ```bash
 cd mslearn-ai-information-extraction/Labfiles/04-knowledge-mining

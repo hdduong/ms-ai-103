@@ -50,10 +50,10 @@ from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 # Entra token for Foundry; the scope is ai.azure.com
 credential = DefaultAzureCredential()
 token_provider = get_bearer_token_provider(credential, "https://ai.azure.com/.default")
-# Call the provider once and send that key to the OpenAI client
+# Pass the provider. Calling it once freezes a token that expires mid-chat.
 client = OpenAI(
     base_url=openai_endpoint,
-    api_key=token_provider(),
+    api_key=token_provider,
 )
 ```
 

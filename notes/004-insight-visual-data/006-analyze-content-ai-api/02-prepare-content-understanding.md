@@ -5,7 +5,18 @@
 - Provision a **Foundry** resource, or a Foundry project (the project includes a resource). The client needs the resource **endpoint** and one **key**. Both are on the resource **Keys and Endpoint** blade, and on the project home page.
 - A Foundry project is what the studio uses. Code can also sign in with Entra through the Foundry SDK and read the connection from the project.
 - Install `azure-ai-contentunderstanding`. The SDK needs Python 3.9 or later. Any language can call the REST API instead.
-- Before the first custom analyzer, the resource needs default deployments of **GPT-4.1**, **GPT-4.1-mini**, and **text-embedding-3-large**.
+- Before the first custom analyzer, map the completion and embedding names the schema requests. The pinned [`biz-card.json`](https://github.com/MicrosoftLearning/mslearn-ai-information-extraction/blob/a79b11a76caf9fa547d761e890b732a02bd53e56/Labfiles/02-content-understanding-api/biz-card.json) sets `models.completion` to `gpt-5.2` and `models.embedding` to `text-embedding-3-large`. Deploying only GPT-4.1 does not satisfy that name. `PATCH /contentunderstanding/defaults?api-version=2025-11-01` maps each name to a deployment:
+
+```json
+{
+  "modelDeployments": {
+    "gpt-5.2": "your-gpt-5.2-deployment",
+    "text-embedding-3-large": "your-embedding-deployment"
+  }
+}
+```
+
+If you will not deploy `gpt-5.2`, change `models.completion` in `biz-card.json` to a supported model you do deploy, and map that name the same way. Studio autodeploy of GPT-4.1 covers the `prebuilt-analyzer-completion` alias, not a custom schema that names `gpt-5.2`.
 
 ![Foundry resource endpoint and keys in the Azure portal.](images/azure-portal.png)
 

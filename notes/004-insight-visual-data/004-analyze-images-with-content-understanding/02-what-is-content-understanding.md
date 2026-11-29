@@ -12,9 +12,9 @@ Field methods:
 
 | Method | What it does |
 | --- | --- |
-| `extract` | Read a value that is already on the image, such as a label |
+| `extract` | Read a value that is printed on a **document**. Image analyzers reject this method. |
 | `classify` | Pick one value from an `enum` |
-| `generate` | Write a value the model infers, such as a description |
+| `generate` | Write a value the model infers, such as a name or a description |
 
 ```json
 {
@@ -22,7 +22,7 @@ Field methods:
   "baseAnalyzerId": "prebuilt-image",
   "fieldSchema": {
     "fields": {
-      "ProductName": {"type": "string", "method": "extract", "description": "Name of the product visible in the image"},
+      "ProductName": {"type": "string", "method": "generate", "description": "Name of the product visible in the image"},
       "Condition": {"type": "string", "method": "classify", "enum": ["new", "used", "damaged"], "description": "Condition of the product"},
       "Description": {"type": "string", "method": "generate", "description": "Brief description of what the image shows"}
     }

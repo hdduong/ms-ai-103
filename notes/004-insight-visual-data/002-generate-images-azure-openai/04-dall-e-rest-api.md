@@ -3,20 +3,19 @@
 [Create a client application that uses an image generation model](https://learn.microsoft.com/en-us/training/modules/generate-images-azure-openai/4-dall-e-rest-api?pivots=text)
 
 - Use the OpenAI **Images** API: `client.images.generate`. `n` is how many images. `size` is the resolution, when the model accepts it.
-- **gpt-image** returns the picture as base64 in `b64_json`, not as a URL. Decode it and write a `.png`.
-- The Learn sample names **FLUX.1-Kontext-pro** at `1024x1024`. The lab uses the **gpt-image-2** deployment and omits `size`.
+- **gpt-image**, including the lab's **gpt-image-2** deployment, returns the picture as base64 in `b64_json`. Decode it and write a `.png`.
+- **FLUX** is a different response. The Foundry Images example for FLUX returns `data[0].url`. Decoding `b64_json` after a FLUX call fails even when generation succeeded.
 
 ```python
 import base64
 
-# Ask the deployment for one image
+# Same deployment as the playground: gpt-image-2
 img_results = client.images.generate(
-    model="FLUX.1-Kontext-pro",
+    model=model_deployment,
     prompt="A robot eating a cheeseburger.",
     n=1,
     size="1024x1024",
 )
-# gpt-image and FLUX return base64, not a download URL
 image_data = base64.b64decode(img_results.data[0].b64_json)
 with open("image.png", "wb") as image_file:
     image_file.write(image_data)
@@ -59,9 +58,10 @@ token_provider = get_bearer_token_provider(
     ),
     "https://cognitiveservices.azure.com/.default",
 )
+# Pass the provider so a later prompt can refresh the token
 client = OpenAI(
     base_url=endpoint,
-    api_key=token_provider(),
+    api_key=token_provider,
 )
 ```
 

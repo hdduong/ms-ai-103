@@ -2,9 +2,9 @@
 
 [Enrich extracted data with AI skills](https://learn.microsoft.com/en-us/training/modules/ai-knowldge-mining/4-ai-skills?pivots=text)
 
-- A **skillset** is the ordered list of skills the indexer runs. Each skill adds fields to the document the next skill can read.
+- A **skillset** is the set of skills on the enrichment pipeline. Execution order comes from input and output paths, not from the order you list them. Skills that do not depend on each other can run in parallel. A merge skill runs after OCR only because it reads the OCR output.
 - Built-in skills call Foundry Tools: language detection, entities (people, locations), key phrases, translation, PII extraction or redaction, OCR, and image captions and tags.
-- The free enrichment that ships with Azure AI Search indexes **20 documents or fewer**. A production indexer attaches your own Foundry resource, in the **same region** as the search service.
+- The free allowance is **20 documents per indexer per day**. Reset the indexer to reset that counter. It is not a cap on index size. A production skillset attaches your own Foundry resource, in the **same region** as the search service.
 - A **custom skill** is your code, often an Azure Function. A typical wrapper sends a document to a Document Intelligence model and writes the returned fields back into the pipeline.
 
 ![An indexer passing documents through a skillset before they reach the index.](images/skillset.png)

@@ -15,7 +15,7 @@ Input limits:
 
 | Rule | Limit |
 | --- | --- |
-| Formats | JPEG, PNG, BMP, PDF, TIFF. The read model also accepts Office files. |
+| Formats | JPEG, PNG, BMP, PDF, TIFF. In v4, **read** and **layout** both also accept Microsoft Office files. |
 | Size | Under 500 MB (standard) or 4 MB (free) |
 | Image | 50×50 to 10,000×10,000 pixels |
 | PDF | Under 17×17 inches, and not password-protected |

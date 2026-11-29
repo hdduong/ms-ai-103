@@ -3,8 +3,7 @@
 [What is Azure Content Understanding?](https://learn.microsoft.com/en-us/training/modules/analyze-content-ai/02-content-understanding?pivots=text)
 
 - One Foundry service covers documents, images, audio, and video. You build it in the Foundry portal, in Content Understanding Studio, or with the API.
-- **Bring your own model**: a custom analyzer can use a chat or embedding deployment you already created in Foundry.
-- Custom analyzers need default deployments of **GPT-4.1**, **GPT-4.1-mini**, and **text-embedding-3-large**. The studio checkbox **Enable autodeployment for required models** creates them.
+- **Bring your own model**: a custom analyzer names the chat and embedding deployments it calls. That name must be a key in the resource `modelDeployments` map (`PATCH /contentunderstanding/defaults`). Studio autodeploy creates **GPT-4.1**, **GPT-4.1-mini**, and **text-embedding-3-large** and maps the prebuilt aliases. A schema that says `gpt-5.2`, including the business-card schema in [006](../006-analyze-content-ai-api/02-prepare-content-understanding.md), still needs its own mapping or an edit to a model you deployed.
 - Prebuilt **OCR/Read** and **Layout** do **not** need a generative model. Read returns words, paragraphs, formulas, and barcodes. Layout also returns tables, figures, structure, hyperlinks, and annotations. Neither returns custom fields such as an invoice total.
 
 ![Content Understanding extracting fields from an invoice.](images/document-analysis.png)

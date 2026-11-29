@@ -116,6 +116,17 @@ video = client.videos.create(
 )
 ```
 
-`main` already downloads that result as `image_based_video.mp4` when the status is `completed`.
+The starter's `main` only has a comment for step 3. It prints "complete" without calling the helper. Under **Generate a video from a reference image**, add the call the exercise uses. `seconds` is the string `"4"`.
 
-Run `python video-app.py`. It writes `original_video.mp4`, `remixed_video.mp4` (warm sunset tones), and `image_based_video.mp4`. Each clip can take several minutes.
+```python
+video = generate_video_from_image(
+    image_path="reference.png",
+    prompt="The scene comes to life with gentle movement and ambient lighting",
+    size="1280x720",
+    seconds="4",
+)
+if video.status == "completed":
+    download_video(video.id, "image_based_video.mp4")
+```
+
+Run `python video-app.py` only if a deployment still exists. The exercise wrote `original_video.mp4`, `remixed_video.mp4` (warm sunset tones), and `image_based_video.mp4`. Each clip can take several minutes. New projects cannot deploy `sora-2`.

@@ -6,7 +6,7 @@
 - `baseAnalyzerId` selects the prebuilt analyzer the schema extends. A business card uses `prebuilt-document`.
 - `method: extract` means the string is on the page and should be read. `generate` means the model infers it. `models.completion` and `models.embedding` name the deployments the analyzer calls.
 - SDK: `begin_create_analyzer`, then `poller.result()`. The poller waits for you.
-- REST: `PUT /contentunderstanding/analyzers/{name}?api-version=2025-11-01` with header `Ocp-Apim-Subscription-Key`. Read `Operation-Location` and `GET` it until `status` is no longer `Running`.
+- REST: `PUT /contentunderstanding/analyzers/{name}?api-version=2025-11-01` with header `Ocp-Apim-Subscription-Key`. Read `Operation-Location` and `GET` it while `status` is `NotStarted` or `Running`. Continue only on `Succeeded`.
 
 ```json
 {
@@ -27,18 +27,22 @@
 from azure.ai.contentunderstanding import ContentUnderstandingClient
 from azure.core.credentials import AzureKeyCredential
 
-# Key auth. The lab passes the same definition object as resource=
+# Key auth. resource= is required; body= is not a parameter of this SDK
 client = ContentUnderstandingClient(
     endpoint=endpoint,
     credential=AzureKeyCredential(key),
 )
-poller = client.begin_create_analyzer("business_card_analyser", body=analyzer_definition)
+poller = client.begin_create_analyzer(
+    "business_card_analyser",
+    resource=analyzer_definition,
+)
 result = poller.result()
 print(result.analyzer_id)
 ```
 
 ```python
 import json
+import time
 import requests
 
 headers = {
@@ -47,11 +51,22 @@ headers = {
 }
 url = f"{endpoint}/contentunderstanding/analyzers/{analyzer_name}?api-version=2025-11-01"
 response = requests.put(url, headers=headers, data=json.dumps(schema_json))
+response.raise_for_status()
 # Operation-Location is the URL to poll
 callback_url = response.headers["Operation-Location"]
-status = requests.get(callback_url, headers=headers).json().get("status")
-while status == "Running":
-    status = requests.get(callback_url, headers=headers).json().get("status")
+while True:
+    result_response = requests.get(callback_url, headers=headers)
+    result_response.raise_for_status()
+    body = result_response.json()
+    status = body.get("status")
+    if status == "Succeeded":
+        break
+    if status == "Failed":
+        raise RuntimeError(body.get("error") or body)
+    # NotStarted is still in progress. Anything else is unexpected.
+    if status not in ("NotStarted", "Running"):
+        raise RuntimeError(body)
+    time.sleep(2)
 ```
 
 ## Lab: create businesscardanalyzer

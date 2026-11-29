@@ -25,4 +25,4 @@ Remix changes **one** thing and keeps the layout. `same shot, switch to 85mm len
 
 ## Lab: generate a clip in the playground
 
-Prompt: `A director giving a presentation in a modern conference room.` Duration: **4** seconds. When the clip appears, edit it with `Use an inviting instrumental as the background music.` [04](04-generate-video-in-python.md#lab-create-poll-remix-and-download) does the same create / remix / image-reference flow in code.
+The playground deploy is the same retired `sora-2` model as [02](02-deploy-video-model.md). The prompt the exercise used: `A director giving a presentation in a modern conference room.` Duration: **4** seconds. When the clip appears, edit it with `Use an inviting instrumental as the background music.` [04](04-generate-video-in-python.md#lab-create-poll-remix-and-download) is the same create / remix / image-reference flow in code.

@@ -2,24 +2,22 @@
 
 [Analyze images with Content Understanding](https://learn.microsoft.com/en-us/training/modules/analyze-images-with-content-understanding/3-analyze-images-with-content-understanding?pivots=text)
 
-- Image inputs: JPEG, PNG, BMP, TIFF, HEIF, and PDF (including multi-page).
+- Image inputs: JPEG, PNG, BMP, and HEIF. TIFF and multi-page PDF are document inputs.
 - Prebuilt image analyzers: **prebuilt-image** (general description), **prebuilt-receipt**, **prebuilt-invoice**, **prebuilt-idDocument**.
 - Call `begin_analyze` with the analyzer id and an `AnalysisInput`. `poller.result()` waits. API version in this module: `2025-11-01`.
-- Each content item has `markdown` (for search and RAG), `fields` (with confidence), and `source` grounding such as `D(1,100,50,300,50,300,80,100,80)`.
-- Confidence: **0.9+** can be automated, **0.7–0.9** needs review for critical fields, **below 0.7** should be checked by a person.
+- An image result has `markdown` and the generated fields. Confidence scores and `source` polygons are a document option. See [006](../006-analyze-content-ai-api/04-analyze.md).
 - Clear, upright, single-subject images extract more reliably than cluttered or rotated ones.
 
-A product-image result looks like this:
+The image lab's analyzer returns generated fields, with no confidence and no page polygon:
 
 ```json
 {
   "contents": [
     {
-      "markdown": "Product label showing 'Contoso Widget Pro'...",
+      "markdown": "A giraffe standing in grass.",
       "fields": {
-        "ProductName": {"type": "string", "valueString": "Contoso Widget Pro", "confidence": 0.95, "source": "D(1,100,50,300,50,300,80,100,80)"},
-        "Condition": {"type": "string", "valueString": "new", "confidence": 0.89},
-        "Description": {"type": "string", "valueString": "A silver electronic device in retail packaging"}
+        "Description": {"type": "string", "valueString": "A giraffe standing in grass."},
+        "Tags": {"type": "array", "valueArray": [{"type": "string", "valueString": "giraffe"}]}
       }
     }
   ]

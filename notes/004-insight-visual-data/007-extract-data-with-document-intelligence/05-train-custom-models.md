@@ -6,7 +6,7 @@
 - **Template** models need a stable layout (forms, applications). They extract key-value pairs, selection marks, tables, regions, and signatures, train in minutes, and cover 100+ languages. Start here when every form looks the same.
 - **Neural** models are better when the layout changes. They allow overlapping fields, signature detection, and confidence at table, row, and cell level. They take longer, cost more, and support fewer languages.
 - A **classifier** picks the document type so you can route it to the right extraction model.
-- A **composed** model holds several custom models. You submit one document; the service classifies it and returns fields from the matching component model.
+- A **composed** model in the v4 API this lab uses needs that classifier up front. Train the classifier, then map each of its document types to a component model id when you build the composed model. One analyze call on the composed model id runs the classifier and returns fields from the mapped model. Older APIs picked the component model without a separate classifier.
 
 | | Template | Neural |
 | --- | --- | --- |
