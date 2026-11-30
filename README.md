@@ -6,11 +6,12 @@ Study material for the Azure AI Apps and Agents Developer exam (AI-103).
 
 Microsoft Learn paths, summarized by module and unit. Start at [notes/README.md](notes/README.md).
 
-23 modules across three paths. Exercise code and portal steps are explained inside the lessons that teach the corresponding concepts. The path indexes show where each worked example begins and how it continues across lessons.
+31 modules across four paths. Exercise code and portal steps are explained inside the lessons that teach the corresponding concepts. The path indexes show where each worked example begins and how it continues across lessons.
 
 - [Develop generative AI apps in Azure](https://learn.microsoft.com/en-us/training/paths/develop-generative-ai-apps/)
 - [Develop AI agents on Azure](https://learn.microsoft.com/en-us/training/paths/develop-ai-agents-azure/)
 - [Develop natural language solutions in Azure](https://learn.microsoft.com/en-us/training/paths/develop-language-solutions-azure-ai/)
+- [Extract insights from visual data on Azure](https://learn.microsoft.com/en-us/training/paths/insight-visual-data/)
 
 ## cheat-sheet
 
@@ -18,7 +19,7 @@ Third-party exam summaries. Not Microsoft material; where they differ from Micro
 
 | File | Source | What it is |
 | --- | --- | --- |
-| [AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf](cheat-sheet/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | [SkillCertPro](https://skillcertpro.com/wp-content/uploads/2026/04/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | 74 pages by exam domain: plan and manage (p1), generative AI and agents (p15), computer vision (p38), text analysis (p55), information extraction (p67). The last three are the domains the Learn notes don't fully cover. |
+| [AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf](cheat-sheet/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | [SkillCertPro](https://skillcertpro.com/wp-content/uploads/2026/04/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | 74 pages by exam domain: plan and manage (p1), generative AI and agents (p15), computer vision (p38), text analysis (p55), information extraction (p67). Those domains line up with paths 001–004. |
 
 ## practice-test
 
