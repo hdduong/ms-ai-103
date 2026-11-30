@@ -18,7 +18,6 @@ import {
 import {
   createExamSelection,
   createExamSelectionFromIds,
-  createFullBankSelection,
   EXAM_QUESTION_COUNT,
 } from "./questionSelection";
 import {
@@ -493,8 +492,7 @@ export default function ExamSimulator() {
         if (
           parsed.version === 4 &&
           parsed.screen !== "welcome" &&
-          (parsed.questionIds?.length === EXAM_QUESTION_COUNT ||
-            parsed.questionIds?.length === questionPool.length)
+          parsed.questionIds?.length === EXAM_QUESTION_COUNT
         ) {
           restoredAttempt = {
             ...parsed,
@@ -618,14 +616,12 @@ export default function ExamSimulator() {
 
   function resetAttempt(nextMode: ExamMode = mode) {
     const nextSeed = createAttemptSeed();
-    const nextSelection = nextMode === "study"
-      ? createFullBankSelection(questionPool, caseStudyPool, nextSeed)
-      : createExamSelection(
-          questionPool,
-          caseStudyPool,
-          nextSeed,
-          selectionHistory,
-        );
+    const nextSelection = createExamSelection(
+      questionPool,
+      caseStudyPool,
+      nextSeed,
+      selectionHistory,
+    );
     const nextHistory = recordExamSelection(selectionHistory, nextSelection);
     setSelectionHistory(nextHistory);
     window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory));
@@ -895,7 +891,7 @@ export default function ExamSimulator() {
             </button>
             <button className="mode-card" onClick={() => startNew("study")}>
               <span className="mode-icon light">∞</span>
-              <span><strong>Study run</strong><small>All {questionPool.length} questions · untimed · review misses at the end</small></span>
+              <span><strong>Study run</strong><small>Untimed · instant feedback and explanations</small></span>
               <span className="mode-arrow">→</span>
             </button>
             {savedAttempt && (
@@ -991,8 +987,8 @@ export default function ExamSimulator() {
           </div>
           <div className="overview-stats">
             <div><span>Exam clock</span><strong>{mode === "timed" ? "100 minutes" : "Untimed"}</strong></div>
-            <div><span>Questions</span><strong>{examQuestions.length}</strong></div>
-            <div><span>Sections</span><strong>{sectionOrder.length}</strong></div>
+            <div><span>Questions</span><strong>{EXAM_QUESTION_COUNT}</strong></div>
+            <div><span>Sections</span><strong>3</strong></div>
             <div><span>Practice pass</span><strong>700 / 1000</strong></div>
           </div>
           <p className="overview-note">
@@ -1003,16 +999,8 @@ export default function ExamSimulator() {
             <div>
               <h2>What to expect</h2>
               <ul className="check-list">
-                {mode === "study" ? (
-                  <li>Every question in the bank: all independent items, then every case study, then every Yes/No sequence</li>
-                ) : (
-                  <li>41 independent scenarios, one seven-question long-form case study, then three final decision items</li>
-                )}
-                {mode === "study" ? (
-                  <li>Explanations appear as you answer. After you submit, the report opens on the questions you missed</li>
-                ) : (
-                  <li>27 single-choice, 7 multiple-response, 9 code-completion, 5 other interactive, and 3 decision items</li>
-                )}
+                <li>41 independent scenarios, one seven-question long-form case study, then three final decision items</li>
+                <li>27 single-choice, 7 multiple-response, 9 code-completion, 5 other interactive, and 3 decision items</li>
                 <li>The selected case study contains 15 paragraphs across several tabs, so budget time for careful reading</li>
                 <li>No lab section in this calibration; Microsoft can vary live exam forms</li>
                 <li>Case-study answers lock after that section; each final Yes/No answer locks as you advance</li>
@@ -1294,7 +1282,7 @@ export default function ExamSimulator() {
                 onSetMapAnswer={setMapAnswer}
               />
               {notice && <div className="inline-notice" role="status">{notice}</div>}
-              {mode === "study" && answerIsComplete(currentQuestion, answers[currentId]) && (
+              {mode === "study" && !inDecisionSequence && answerIsComplete(currentQuestion, answers[currentId]) && (
                 <div className={`study-feedback result-detail ${answerIsCorrect(currentQuestion, answers[currentId]) ? "correct" : "incorrect"}`} role="status">
                   <div className="study-feedback-header">
                     <span className="result-number">{answerIsCorrect(currentQuestion, answers[currentId]) ? "✓" : "×"}</span>
