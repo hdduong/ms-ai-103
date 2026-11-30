@@ -19,7 +19,7 @@ Third-party exam summaries. Not Microsoft material; where they differ from Micro
 
 | File | Source | What it is |
 | --- | --- | --- |
-| [AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf](cheat-sheet/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | [SkillCertPro](https://skillcertpro.com/wp-content/uploads/2026/04/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | 74 pages by exam domain: plan and manage (p1), generative AI and agents (p15), computer vision (p38), text analysis (p55), information extraction (p67). Those domains line up with paths 001–004. |
+| [AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf](cheat-sheet/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | [SkillCertPro](https://skillcertpro.com/wp-content/uploads/2026/04/AI-103-Developing-AI-Apps-and-Agents-on-Azure-Master-Cheat-Sheet.pdf) | 74 pages by exam domain: plan and manage (p1), generative AI and agents (p15), computer vision (p38), text analysis (p55), information extraction (p67). Those domains line up with paths 001â€“004. |
 
 ## practice-test
 
@@ -27,7 +27,7 @@ Third-party AI-103 practice material. These are not Microsoft exams and are not 
 
 | Folder / File | Source | What it is |
 | --- | --- | --- |
-| [sefstratiou-ai](practice-test/sefstratiou-ai) | [sefstratiou-ai/ai-103-practice-exam](https://github.com/sefstratiou-ai/ai-103-practice-exam) | Browser simulator. 226 original questions, 51 per attempt. From that folder: `npm ci`, then `npm run dev`, or double-click `Start Exam.cmd` on Windows. |
+| [sefstratiou-ai](practice-test/sefstratiou-ai) | [sefstratiou-ai/ai-103-practice-exam](https://github.com/sefstratiou-ai/ai-103-practice-exam) | Browser simulator. 226 original questions, 51 per attempt. [Run it on GitHub Pages](https://hdduong.github.io/ms-ai-103/). Locally, from that folder: `npm ci`, then `npm run dev`, or double-click `Start Exam.cmd` on Windows. |
 | [tpriyadata](practice-test/tpriyadata) | [tpriyadata/microsoft-ai-103-study-guide](https://github.com/tpriyadata/microsoft-ai-103-study-guide) | Study guide plus three markdown quizzes in `mock-tests`. |
 | [1056098576-AI-103-All-Exam-Questions-No-Answers.pdf](practice-test/1056098576-AI-103-All-Exam-Questions-No-Answers.pdf) | [With answers](practice-test/1056098576-AI-103-All-Exam-Questions.pdf) | 15 practice questions (questions and options only; answer key in the linked PDF). |
 | [1056099530-Azure-AI-Foundry-Exam-Compilation-No-Answers.pdf](practice-test/1056099530-Azure-AI-Foundry-Exam-Compilation-No-Answers.pdf) | [With answers](practice-test/1056099530-Azure-AI-Foundry-Exam-Compilation.pdf) | 25 Foundry exam scenarios (questions and options only; answer key in the linked PDF). |
