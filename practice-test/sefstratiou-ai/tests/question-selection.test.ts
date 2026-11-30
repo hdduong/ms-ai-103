@@ -10,6 +10,7 @@ import {
   CASE_STUDY_COUNT,
   createExamSelection,
   createExamSelectionFromIds,
+  createFullBankSelection,
   DECISION_QUESTION_COUNT,
   domainQuestionTargets,
   EXAM_QUESTION_COUNT,
@@ -173,4 +174,34 @@ test("history rotates unseen questions, cases, and decision sequences", () => {
   assert.equal(firstCycleDecisionSets.size, 4);
   assert.equal(history.attemptsStarted, 7);
   assert.ok(Object.keys(history.questions).length > EXAM_QUESTION_COUNT);
+});
+
+test("a study run includes every question once", () => {
+  const selection = createFullBankSelection(questions, caseStudies, 99);
+  const ids = selection.questions.map((question) => question.id);
+
+  assert.equal(ids.length, questions.length);
+  assert.deepEqual(new Set(ids), new Set(questions.map((question) => question.id)));
+  assert.equal(selection.caseStudies.length, caseStudies.length);
+  assert.deepEqual(
+    selection.sectionOrder,
+    ["general", ...caseStudies.map((caseStudy) => caseStudy.id), "decision"],
+  );
+  assert.equal(
+    selection.questions.filter((question) => question.section === "decision").length,
+    DECISION_QUESTION_COUNT * 4,
+  );
+  assert.deepEqual(
+    createFullBankSelection(questions, caseStudies, 99),
+    selection,
+  );
+  assert.deepEqual(
+    createExamSelectionFromIds(questions, caseStudies, ids),
+    selection,
+  );
+
+  const recorded = recordExamSelection(createEmptySelectionHistory(), selection);
+  assert.equal(Object.keys(recorded.questions).length, questions.length);
+  assert.equal(Object.keys(recorded.caseStudies).length, caseStudies.length);
+  assert.equal(Object.keys(recorded.decisionSets).length, 4);
 });

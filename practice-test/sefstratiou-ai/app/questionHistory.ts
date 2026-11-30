@@ -76,7 +76,15 @@ export function recordExamSelection(
   selection.caseStudies.forEach((caseStudy) =>
     incrementRecord(next.caseStudies, caseStudy.id, attemptNumber),
   );
-  incrementRecord(next.decisionSets, selection.decisionSetId, attemptNumber);
+  const decisionSetIds = new Set(
+    selection.questions
+      .filter((question) => question.type === "decision")
+      .map((question) => question.decisionSetId ?? selection.decisionSetId),
+  );
+  if (decisionSetIds.size === 0) decisionSetIds.add(selection.decisionSetId);
+  decisionSetIds.forEach((decisionSetId) =>
+    incrementRecord(next.decisionSets, decisionSetId, attemptNumber),
+  );
   return next;
 }
 

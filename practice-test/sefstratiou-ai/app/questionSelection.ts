@@ -163,11 +163,19 @@ export function createExamSelectionFromIds(
         .map((question) => question.decisionSetId ?? "secure-agent-rollout"),
     ),
   ];
-  if (
-    decisionSetIds.length !== 1 ||
-    selectedDecisionQuestions.length !== DECISION_QUESTION_COUNT
-  ) {
-    throw new Error("A saved exam selection must contain one complete decision sequence.");
+  if (decisionSetIds.length === 0) {
+    throw new Error("A saved exam selection must contain a decision sequence.");
+  }
+  for (const decisionSetId of decisionSetIds) {
+    const count = selectedDecisionQuestions.filter(
+      (question) =>
+        (question.decisionSetId ?? "secure-agent-rollout") === decisionSetId,
+    ).length;
+    if (count !== DECISION_QUESTION_COUNT) {
+      throw new Error(
+        `Decision sequence ${decisionSetId} must contain exactly ${DECISION_QUESTION_COUNT} questions.`,
+      );
+    }
   }
 
   return {
@@ -617,5 +625,49 @@ export function createExamSelection(
     caseStudies: selectedCaseStudies,
     sectionOrder: ["general", ...selectedCaseIds, "decision"],
     decisionSetId: selectedDecisionSet.id,
+  };
+}
+
+export function createFullBankSelection(
+  allQuestions: readonly Question[],
+  allCaseStudies: readonly CaseStudy[],
+  attemptSeed: number,
+): ExamSelection {
+  const generalQuestions = shuffleWithSeed(
+    allQuestions.filter((question) => question.section === "general"),
+    mixSeed(attemptSeed, 56_000),
+  );
+  const caseQuestions = allCaseStudies.flatMap((caseStudy, caseIndex) => {
+    const pool = allQuestions.filter((question) => question.section === caseStudy.id);
+    if (pool.length !== QUESTIONS_PER_CASE_STUDY) {
+      throw new Error(
+        `${caseStudy.id} must contain exactly ${QUESTIONS_PER_CASE_STUDY} questions.`,
+      );
+    }
+    return shuffleWithSeed(pool, mixSeed(attemptSeed, 51_000 + caseIndex));
+  });
+  const decisionQuestions = allQuestions
+    .filter(
+      (question): question is Extract<Question, { type: "decision" }> =>
+        question.section === "decision" && question.type === "decision",
+    )
+    .sort((left, right) => {
+      const leftSet = left.decisionSetId ?? "secure-agent-rollout";
+      const rightSet = right.decisionSetId ?? "secure-agent-rollout";
+      return leftSet.localeCompare(rightSet) || left.id - right.id;
+    });
+  const questions = [...generalQuestions, ...caseQuestions, ...decisionQuestions];
+  if (
+    questions.length !== allQuestions.length ||
+    new Set(questions.map((question) => question.id)).size !== allQuestions.length
+  ) {
+    throw new Error("A full-bank run must include every question once.");
+  }
+
+  return {
+    questions,
+    caseStudies: [...allCaseStudies],
+    sectionOrder: ["general", ...allCaseStudies.map((caseStudy) => caseStudy.id), "decision"],
+    decisionSetId: decisionQuestions[0]?.decisionSetId ?? "secure-agent-rollout",
   };
 }
