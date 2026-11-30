@@ -356,6 +356,13 @@ textarea:focus-visible {
 
 .resume-button span { color: var(--blue); font-weight: 700; }
 .resume-button small { color: var(--muted); margin-top: 3px; }
+.saved-reports { border-top: 1px solid var(--line); display: grid; gap: 8px; margin-top: 18px; padding-top: 16px; }
+.saved-reports > span,
+.saved-reports > small { color: var(--muted); font-size: 0.75rem; }
+.saved-reports > span { font-weight: 700; }
+.saved-report { align-items: stretch; display: flex; gap: 8px; }
+.saved-report .resume-button { margin-top: 0; }
+.report-delete { align-self: center; background: transparent; border: 0; color: #9b3b3b; cursor: pointer; font-size: 0.75rem; font-weight: 700; padding: 8px; }
 .coverage-summary { border-top: 1px solid var(--line); display: grid; gap: 8px; margin-top: 20px; padding-top: 18px; }
 .coverage-summary-row { align-items: center; display: flex; font-size: 0.78rem; justify-content: space-between; }
 .coverage-summary-row span { color: var(--muted); }
