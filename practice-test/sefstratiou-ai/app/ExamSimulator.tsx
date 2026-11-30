@@ -42,7 +42,6 @@ type QuestionAnswer = string | string[] | Record<string, string>;
 
 type SavedAttempt = {
   version: 4;
-  reportId: string;
   optionSeed: number;
   questionIds: number[];
   screen: ExamScreen;
@@ -63,31 +62,6 @@ type SavedAttempt = {
 };
 
 const STORAGE_KEY = "ai103-practice-attempt-v1";
-const ARCHIVE_KEY = "ai103-practice-reports-v1";
-
-function createReportId() {
-  return `report-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function withReportId(attempt: Omit<SavedAttempt, "reportId"> & { reportId?: string }): SavedAttempt {
-  return { ...attempt, reportId: attempt.reportId || createReportId() };
-}
-
-function readReportArchive(): SavedAttempt[] {
-  try {
-    const raw = window.localStorage.getItem(ARCHIVE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as { version?: number; reports?: SavedAttempt[] };
-    if (parsed.version !== 1 || !Array.isArray(parsed.reports)) return [];
-    return parsed.reports.map((report) => withReportId(report));
-  } catch {
-    return [];
-  }
-}
-
-function writeReportArchive(reports: SavedAttempt[]) {
-  window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify({ version: 1, reports }));
-}
 const EXAM_SECONDS = 100 * 60;
 const initialQuestionIds = createExamSelection(
   questionPool,
@@ -203,26 +177,6 @@ function answerIsCorrect(question: Question, answer?: QuestionAnswer) {
   }
   const map = answer as Record<string, string>;
   return Object.entries(question.correct).every(([key, value]) => map[key] === value);
-}
-
-function reportScore(report: SavedAttempt) {
-  try {
-    const selection = createExamSelectionFromIds(
-      questionPool,
-      caseStudyPool,
-      report.questionIds,
-    );
-    const correct = selection.questions.filter((question) =>
-      answerIsCorrect(question, report.answers[question.id]),
-    ).length;
-    return {
-      correct,
-      total: selection.questions.length,
-      scaled: Math.round((correct / selection.questions.length) * 1000),
-    };
-  } catch {
-    return null;
-  }
 }
 
 function optionText(question: Question, id: string) {
@@ -370,8 +324,6 @@ function MicrosoftMark() {
 export default function ExamSimulator() {
   const [hydrated, setHydrated] = useState(false);
   const [savedAttempt, setSavedAttempt] = useState<SavedAttempt | null>(null);
-  const [savedReports, setSavedReports] = useState<SavedAttempt[]>([]);
-  const [reportId, setReportId] = useState("");
   const [selectionHistory, setSelectionHistory] = useState<SelectionHistory>(
     createEmptySelectionHistory,
   );
@@ -478,7 +430,6 @@ export default function ExamSimulator() {
   const attemptState = useMemo<SavedAttempt>(
     () => ({
       version: 4,
-      reportId,
       optionSeed,
       questionIds,
       screen,
@@ -499,7 +450,6 @@ export default function ExamSimulator() {
     }),
     [
       screen,
-      reportId,
       optionSeed,
       questionIds,
       mode,
@@ -546,37 +496,19 @@ export default function ExamSimulator() {
           (parsed.questionIds?.length === EXAM_QUESTION_COUNT ||
             parsed.questionIds?.length === questionPool.length)
         ) {
-          restoredAttempt = withReportId({
+          restoredAttempt = {
             ...parsed,
             version: 4,
             questionIds: parsed.questionIds,
-          });
+          };
         }
       }
     } catch {
       window.localStorage.removeItem(STORAGE_KEY);
     }
 
-    const storedReports = readReportArchive();
-    let reports = storedReports;
-    if (restoredAttempt?.screen === "results") {
-      const finished = withReportId(restoredAttempt);
-      restoredAttempt = finished;
-      if (!reports.some((report) => report.reportId === finished.reportId)) {
-        reports = [finished, ...reports];
-        try {
-          writeReportArchive(reports);
-        } catch {
-          // The report is still available for this visit if storage is full.
-        }
-      }
-    } else if (restoredAttempt) {
-      restoredAttempt = withReportId(restoredAttempt);
-    }
-
     const hydrationFrame = window.requestAnimationFrame(() => {
-      setSavedReports(reports);
-      setSavedAttempt(restoredAttempt && restoredAttempt.screen !== "results" ? restoredAttempt : null);
+      setSavedAttempt(restoredAttempt);
       setSelectionHistory(restoredHistory);
       setHydrated(true);
     });
@@ -588,26 +520,9 @@ export default function ExamSimulator() {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(attemptState));
   }, [attemptState, hydrated, screen]);
 
-  useEffect(() => {
-    if (!hydrated || screen !== "results" || !reportId || !finishedAt) return;
-    setSavedReports((current) => {
-      const next = [
-        attemptState,
-        ...current.filter((report) => report.reportId !== attemptState.reportId),
-      ];
-      try {
-        writeReportArchive(next);
-      } catch {
-        // Keep the report in memory when the browser refuses another write.
-      }
-      return next;
-    });
-  }, [attemptState, finishedAt, hydrated, reportId, screen]);
-
   const finishExam = useCallback(() => {
     const finished = Date.now();
     setFinishedAt(finished);
-    setReportId((current) => current || createReportId());
     setScreen("results");
     setLearnOpen(false);
     setOnBreak(false);
@@ -731,7 +646,6 @@ export default function ExamSimulator() {
     setRemainingSeconds(EXAM_SECONDS);
     setStartedAt(0);
     setFinishedAt(0);
-    setReportId("");
     setLearnOpen(false);
     setCasePaneOpen(true);
     setCaseTab(0);
@@ -751,35 +665,6 @@ export default function ExamSimulator() {
     setHistoryNotice("Question history reset. Your next attempt will start a fresh rotation.");
   }
 
-  function deleteReport(id: string) {
-    setSavedReports((current) => {
-      const next = current.filter((report) => report.reportId !== id);
-      try {
-        writeReportArchive(next);
-      } catch {
-        // The list in memory is still updated.
-      }
-      return next;
-    });
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw && (JSON.parse(raw) as SavedAttempt).reportId === id) {
-        window.localStorage.removeItem(STORAGE_KEY);
-      }
-    } catch {
-      window.localStorage.removeItem(STORAGE_KEY);
-    }
-    setSavedAttempt((current) => (current?.reportId === id ? null : current));
-    if (reportId === id) {
-      setReportId("");
-      setScreen("welcome");
-    }
-  }
-
-  function exitReport() {
-    setScreen("welcome");
-  }
-
   function startNew(nextMode: ExamMode) {
     resetAttempt(nextMode);
     setScreen("agreement");
@@ -788,7 +673,6 @@ export default function ExamSimulator() {
   function resumeAttempt(saved: SavedAttempt) {
     setOptionSeed(saved.optionSeed ?? createAttemptSeed());
     setQuestionIds(saved.questionIds);
-    setReportId(saved.reportId);
     setMode(saved.mode);
     setAccepted(saved.accepted);
     setCurrentId(saved.currentId);
@@ -1014,42 +898,13 @@ export default function ExamSimulator() {
               <span><strong>Study run</strong><small>All {questionPool.length} questions · untimed · review misses at the end</small></span>
               <span className="mode-arrow">→</span>
             </button>
-            {savedAttempt && savedAttempt.screen !== "results" && (
+            {savedAttempt && (
               <button className="resume-button" onClick={() => resumeAttempt(savedAttempt)}>
                 <span>Resume saved attempt</span>
                 <small>
                   {savedAttempt.mode === "timed" ? "Timed simulation" : "Study run"} · question {savedAttempt.currentId}
                 </small>
               </button>
-            )}
-            {savedReports.length > 0 && (
-              <div className="saved-reports">
-                <span>Saved reports</span>
-                {savedReports.map((report) => {
-                  const score = reportScore(report);
-                  const when = new Date(report.finishedAt || report.startedAt).toLocaleString(undefined, {
-                    month: "short",
-                    day: "numeric",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  });
-                  return (
-                    <div className="saved-report" key={report.reportId}>
-                      <button className="resume-button" type="button" onClick={() => resumeAttempt(report)}>
-                        <span>{report.mode === "timed" ? "Timed exam" : "Study run"}</span>
-                        <small>
-                          {when}
-                          {score ? ` · ${score.scaled} / 1000 · ${score.correct}/${score.total}` : ""}
-                        </small>
-                      </button>
-                      <button className="report-delete" type="button" onClick={() => deleteReport(report.reportId)}>
-                        Delete
-                      </button>
-                    </div>
-                  );
-                })}
-                <small>Reports stay in this browser until you delete them.</small>
-              </div>
             )}
             <div className="coverage-summary" aria-label="Question rotation coverage">
               <div className="coverage-summary-row">
@@ -1186,7 +1041,7 @@ export default function ExamSimulator() {
       <main className="results-shell">
         <header className="results-header">
           <div className="brand-lockup"><MicrosoftMark /><span>AI-103 Practice Exam</span></div>
-          <button className="text-button light-text" onClick={exitReport}>Exit report</button>
+          <button className="text-button light-text" onClick={() => { resetAttempt(mode); setScreen("welcome"); }}>Exit report</button>
         </header>
         <section className="score-hero">
           <div className="score-copy">
@@ -1290,7 +1145,7 @@ export default function ExamSimulator() {
           </div>
           <div className="results-actions">
             <button className="secondary-button" onClick={() => window.print()}>Print report</button>
-            <button className="primary-button" onClick={() => startNew(mode)}>Start a new attempt</button>
+            <button className="primary-button" onClick={() => { resetAttempt(mode); setScreen("agreement"); }}>Start a new attempt</button>
           </div>
         </section>
       </main>
