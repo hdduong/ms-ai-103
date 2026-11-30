@@ -112,6 +112,13 @@ export function isInteractiveQuestion(question: Question) {
   return group === "code" || group === "interactive" || group === "decision";
 }
 
+export function savedQuestionIdsStillExist(
+  ids: readonly number[],
+  knownIds: ReadonlySet<number>,
+) {
+  return ids.length > 0 && new Set(ids).size === ids.length && ids.every((id) => knownIds.has(id));
+}
+
 export function createExamSelectionFromIds(
   allQuestions: readonly Question[],
   allCaseStudies: readonly CaseStudy[],

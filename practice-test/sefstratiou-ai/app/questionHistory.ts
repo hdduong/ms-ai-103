@@ -88,6 +88,26 @@ export function recordExamSelection(
   return next;
 }
 
+export function startHistoryAttempt(history: SelectionHistory): SelectionHistory {
+  return { ...history, attemptsStarted: history.attemptsStarted + 1 };
+}
+
+export function recordVisitedItem(
+  history: SelectionHistory,
+  item: { questionId: number; caseStudyId?: string; decisionSetId?: string },
+): SelectionHistory {
+  const next: SelectionHistory = {
+    ...history,
+    questions: { ...history.questions },
+    caseStudies: { ...history.caseStudies },
+    decisionSets: { ...history.decisionSets },
+  };
+  incrementRecord(next.questions, item.questionId, history.attemptsStarted);
+  if (item.caseStudyId) incrementRecord(next.caseStudies, item.caseStudyId, history.attemptsStarted);
+  if (item.decisionSetId) incrementRecord(next.decisionSets, item.decisionSetId, history.attemptsStarted);
+  return next;
+}
+
 export function countSeenQuestionIds(
   history: SelectionHistory,
   availableQuestionIds: readonly number[],

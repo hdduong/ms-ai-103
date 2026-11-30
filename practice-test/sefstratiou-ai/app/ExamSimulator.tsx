@@ -19,7 +19,7 @@ import {
   createExamSelection,
   createExamSelectionFromIds,
   createFullBankSelection,
-  EXAM_QUESTION_COUNT,
+  savedQuestionIdsStillExist,
 } from "./questionSelection";
 import {
   countSeenQuestionIds,
@@ -27,8 +27,11 @@ import {
   HISTORY_STORAGE_KEY,
   parseSelectionHistory,
   recordExamSelection,
+  recordVisitedItem,
+  startHistoryAttempt,
   type SelectionHistory,
 } from "./questionHistory";
+import { deleteReportById, upsertReportById } from "./reportArchive";
 
 type ExamScreen =
   | "welcome"
@@ -87,6 +90,38 @@ function readReportArchive(): SavedAttempt[] {
 
 function writeReportArchive(reports: SavedAttempt[]) {
   window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify({ version: 1, reports }));
+}
+
+function rememberFinishedReport(report: SavedAttempt) {
+  const next = upsertReportById(readReportArchive(), report);
+  writeReportArchive(next);
+  return next;
+}
+
+function savedAttemptCanRestore(ids: number[] | undefined) {
+  if (!ids || !savedQuestionIdsStillExist(ids, new Set(questionPool.map((question) => question.id)))) {
+    return false;
+  }
+  try {
+    createExamSelectionFromIds(questionPool, caseStudyPool, ids);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function visitTarget(question: Question) {
+  return {
+    questionId: question.id,
+    caseStudyId:
+      question.section !== "general" && question.section !== "decision"
+        ? question.section
+        : undefined,
+    decisionSetId:
+      question.type === "decision"
+        ? question.decisionSetId ?? "secure-agent-rollout"
+        : undefined,
+  };
 }
 const EXAM_SECONDS = 100 * 60;
 const initialQuestionIds = createExamSelection(
@@ -543,13 +578,12 @@ export default function ExamSimulator() {
         if (
           parsed.version === 4 &&
           parsed.screen !== "welcome" &&
-          (parsed.questionIds?.length === EXAM_QUESTION_COUNT ||
-            parsed.questionIds?.length === questionPool.length)
+          savedAttemptCanRestore(parsed.questionIds)
         ) {
           restoredAttempt = withReportId({
             ...parsed,
             version: 4,
-            questionIds: parsed.questionIds,
+            questionIds: parsed.questionIds ?? [],
           });
         }
       }
@@ -557,19 +591,17 @@ export default function ExamSimulator() {
       window.localStorage.removeItem(STORAGE_KEY);
     }
 
-    const storedReports = readReportArchive();
-    let reports = storedReports;
+    let reports = readReportArchive();
     if (restoredAttempt?.screen === "results") {
       const finished = withReportId(restoredAttempt);
-      restoredAttempt = finished;
-      if (!reports.some((report) => report.reportId === finished.reportId)) {
-        reports = [finished, ...reports];
-        try {
-          writeReportArchive(reports);
-        } catch {
-          // The report is still available for this visit if storage is full.
-        }
+      reports = upsertReportById(reports, finished);
+      try {
+        writeReportArchive(reports);
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finished));
       }
+      restoredAttempt = null;
     } else if (restoredAttempt) {
       restoredAttempt = withReportId(restoredAttempt);
     }
@@ -584,35 +616,33 @@ export default function ExamSimulator() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated || screen === "welcome" || screen === "agreement") return;
+    if (!hydrated || screen === "welcome" || screen === "agreement" || screen === "results") return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(attemptState));
   }, [attemptState, hydrated, screen]);
 
-  useEffect(() => {
-    if (!hydrated || screen !== "results" || !reportId || !finishedAt) return;
-    setSavedReports((current) => {
-      const next = [
-        attemptState,
-        ...current.filter((report) => report.reportId !== attemptState.reportId),
-      ];
-      try {
-        writeReportArchive(next);
-      } catch {
-        // Keep the report in memory when the browser refuses another write.
-      }
-      return next;
-    });
-  }, [attemptState, finishedAt, hydrated, reportId, screen]);
-
   const finishExam = useCallback(() => {
-    const finished = Date.now();
-    setFinishedAt(finished);
-    setReportId((current) => current || createReportId());
+    const finishedAt = Date.now();
+    const id = reportId || createReportId();
+    const finished: SavedAttempt = {
+      ...attemptState,
+      reportId: id,
+      screen: "results",
+      finishedAt,
+    };
+    try {
+      setSavedReports(rememberFinishedReport(finished));
+    } catch {
+      setSavedReports((current) => upsertReportById(current, finished));
+    }
+    window.localStorage.removeItem(STORAGE_KEY);
+    setSavedAttempt(null);
+    setReportId(id);
+    setFinishedAt(finishedAt);
     setScreen("results");
     setLearnOpen(false);
     setOnBreak(false);
     setFinishDialog(null);
-  }, []);
+  }, [attemptState, reportId]);
 
   useEffect(() => {
     if (!deadline || mode !== "timed" || (screen !== "exam" && screen !== "review")) {
@@ -628,6 +658,14 @@ export default function ExamSimulator() {
     return () => window.clearInterval(timer);
   }, [deadline, finishExam, mode, screen]);
 
+  function noteStudyVisit(question: Question) {
+    setSelectionHistory((current) => {
+      const next = recordVisitedItem(current, visitTarget(question));
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
+
   const goToQuestion = useCallback(
     (id: number) => {
       const target = examQuestions.find((question) => question.id === id);
@@ -639,10 +677,11 @@ export default function ExamSimulator() {
       setViewed((previous) =>
         previous.includes(id) ? previous : [...previous, id],
       );
+      if (mode === "study" && !viewed.includes(id)) noteStudyVisit(target);
       setCaseTab(0);
       setNotice("");
     },
-    [examQuestions, lockedQuestions, lockedSections],
+    [examQuestions, lockedQuestions, lockedSections, mode, viewed],
   );
 
   const goPrevious = useCallback(() => {
@@ -711,9 +750,13 @@ export default function ExamSimulator() {
           nextSeed,
           selectionHistory,
         );
-    const nextHistory = recordExamSelection(selectionHistory, nextSelection);
+    const nextHistory = nextMode === "study"
+      ? selectionHistory
+      : recordExamSelection(selectionHistory, nextSelection);
     setSelectionHistory(nextHistory);
-    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory));
+    if (nextMode !== "study") {
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory));
+    }
     setOptionSeed(nextSeed);
     setQuestionIds(nextSelection.questions.map((question) => question.id));
     setMode(nextMode);
@@ -752,15 +795,14 @@ export default function ExamSimulator() {
   }
 
   function deleteReport(id: string) {
-    setSavedReports((current) => {
-      const next = current.filter((report) => report.reportId !== id);
-      try {
-        writeReportArchive(next);
-      } catch {
-        // The list in memory is still updated.
-      }
-      return next;
-    });
+    let next: SavedAttempt[];
+    try {
+      next = deleteReportById(readReportArchive(), id);
+      writeReportArchive(next);
+    } catch {
+      next = deleteReportById(savedReports, id);
+    }
+    setSavedReports(next);
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
       if (raw && (JSON.parse(raw) as SavedAttempt).reportId === id) {
@@ -778,6 +820,11 @@ export default function ExamSimulator() {
 
   function exitReport() {
     setScreen("welcome");
+    try {
+      setSavedReports(readReportArchive());
+    } catch {
+      // Keep the list already on screen.
+    }
   }
 
   function startNew(nextMode: ExamMode) {
@@ -823,6 +870,14 @@ export default function ExamSimulator() {
     setViewed([examQuestions[0].id]);
     setCurrentSection(sectionOrder[0]);
     setReviewSection(sectionOrder[0]);
+    if (mode === "study") {
+      setSelectionHistory((current) => {
+        const started = startHistoryAttempt(current);
+        const next = recordVisitedItem(started, visitTarget(examQuestions[0]));
+        window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    }
   }
 
   function setAnswer(answer: QuestionAnswer) {
