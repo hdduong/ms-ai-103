@@ -2477,7 +2477,7 @@ const questionDrafts: Question[] = [
       { id: "d", text: "A local Python virtual environment" },
     ],
     correct: "a",
-    explanation: "A Microsoft Foundry resource with kind AIServices is the unified Azure resource boundary for Foundry projects, models, agents, evaluations, and Foundry Tools. A Foundry project requires a parent Foundry resource, classic Foundry hubs are the legacy model, and an Azure OpenAI resource covers only OpenAI model deployments rather than the full Foundry Tools suite.",
+    explanation: "A Microsoft Foundry resource with kind AIServices provides the parent for Foundry projects and supports models, agents, evaluations, and Foundry Tools. A standalone Azure OpenAI resource supports OpenAI models and APIs, including fine-tuning and batch jobs. This workload also needs Agent Service and tools such as Speech and Language. A classic hub uses the older hub-based architecture.",
     source: sources.foundryResource,
   },
   {
@@ -2532,7 +2532,7 @@ const questionDrafts: Question[] = [
       { id: "d", text: "Reader at the project scope" },
     ],
     correct: "a",
-    explanation: "Foundry Agent Consumer grants endpoint interaction without development permissions. Assigning it at the individual agent scope further limits the principal to that agent; Reader and Contributor do not provide the required data-plane interaction permission.",
+    explanation: "Foundry Agent Consumer at the individual agent scope lets the service principal call that agent's endpoint. Foundry User (formerly Azure AI User) grants development permissions across the project when assigned at project scope, and across its projects when assigned at resource scope. Reader lacks the data-plane permission to call the endpoint.",
     source: sources.foundryRbac,
   },
   {
@@ -2605,7 +2605,7 @@ const questionDrafts: Question[] = [
     ],
     correct: ["a", "b"],
     selectCount: 2,
-    explanation: "Private endpoints provide private network interfaces, private DNS resolves service names to those private addresses instead of public IPs, and disabling public network access closes the public path. Keeping public DNS resolution or relying on service endpoints and firewalls leaves services exposed on public endpoints.",
+    explanation: "Configure DNS so clients in the virtual network resolve the Foundry and Storage hostnames to their private endpoint IP addresses. Verify private connectivity, then disable public network access on both resources. Clients can still resolve a public address outside the virtual network, but requests over that path are rejected. Service endpoints and firewall rules can restrict access to a public endpoint without giving clients a private endpoint IP.",
     source: sources.foundryPrivateLink,
   },
   {

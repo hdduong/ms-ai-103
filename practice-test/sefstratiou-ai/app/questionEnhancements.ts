@@ -381,7 +381,7 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "No service filter; include the tenant rule in the grounding prompt after retrieval",
   },
   100: {
-    b: "An Azure OpenAI resource that hosts only model deployments and OpenAI-compatible inference endpoints",
+    b: "A standalone Azure OpenAI resource for OpenAI models, fine-tuning, and batch jobs",
     c: "A Foundry project created without a parent Foundry resource boundary",
     d: "A classic Foundry hub used as the shared resource for all new Foundry capabilities",
   },
