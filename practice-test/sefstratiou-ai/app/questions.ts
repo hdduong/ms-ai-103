@@ -2477,7 +2477,7 @@ const questionDrafts: Question[] = [
       { id: "d", text: "A local Python virtual environment" },
     ],
     correct: "a",
-    explanation: "A Microsoft Foundry resource is the unified Azure resource boundary for projects and supported AI capabilities. Storage and Search can be connected resources, but neither replaces the Foundry resource or its project and governance boundary.",
+    explanation: "A Microsoft Foundry resource with kind AIServices is the unified Azure resource boundary for Foundry projects, models, agents, evaluations, and Foundry Tools. A Foundry project requires a parent Foundry resource, classic Foundry hubs are the legacy model, and an Azure OpenAI resource covers only OpenAI model deployments rather than the full Foundry Tools suite.",
     source: sources.foundryResource,
   },
   {
@@ -2605,7 +2605,7 @@ const questionDrafts: Question[] = [
     ],
     correct: ["a", "b"],
     selectCount: 2,
-    explanation: "Private endpoints provide private network interfaces, and private DNS resolves service names to those interfaces. Disabling public network access closes the public path; client-side keys and model settings do not provide network isolation.",
+    explanation: "Private endpoints provide private network interfaces, private DNS resolves service names to those private addresses instead of public IPs, and disabling public network access closes the public path. Keeping public DNS resolution or relying on service endpoints and firewalls leaves services exposed on public endpoints.",
     source: sources.foundryPrivateLink,
   },
   {
@@ -3034,7 +3034,7 @@ Content-Type: {{content_type}}
       { id: "d", text: "A GPT-image edit mask" },
     ],
     correct: "a",
-    explanation: "Document Intelligence provides a prebuilt invoice model for standard invoice fields and line items. Starting with that specialized model is more direct than applying a video, speech, or image-generation capability to structured business documents.",
+    explanation: "Document Intelligence provides a prebuilt invoice model for standard invoice fields and line items. Starting with the prebuilt model is more direct than training a custom neural or custom template model or configuring a custom Content Understanding analyzer when standard invoice extraction meets the requirement.",
     source: sources.documentToolChoice,
   },
   {
