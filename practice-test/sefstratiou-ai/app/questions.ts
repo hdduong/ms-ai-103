@@ -3703,7 +3703,7 @@ Content-Type: application/json
         options: [
           { id: "v2025", text: "2025-10-15", rationale: "Correct. 2025-10-15 is the pinned GA contract for this request." },
           { id: "v2024", text: "2024-11-15", rationale: "This earlier API version does not select the specified October 2025 contract." },
-          { id: "v3_2", text: "v3.2", rationale: "The v3.2 REST API was retired on March 31, 2026 and should not be used for a new implementation." },
+          { id: "v3_2", text: "v3.2", rationale: "Version v3.2 uses /speechtotext/v3.2/transcriptions. This request instead uses transcriptions:submit with an api-version query parameter." },
         ],
       },
       {

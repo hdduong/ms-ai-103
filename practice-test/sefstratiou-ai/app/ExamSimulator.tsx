@@ -1613,7 +1613,7 @@ function ExamHeader({ current, total, remaining, mode, answered }: { current: nu
   );
 }
 
-function QuestionInput({
+export function QuestionInput({
   question,
   answer,
   optionOrder,
@@ -1732,6 +1732,7 @@ function QuestionInput({
     const initial = Array.isArray(optionOrder) ? optionOrder : question.options.map((option) => option.id);
     const current = Array.isArray(answer) ? answer : initial;
     function moveStep(index: number, target: number) {
+      if (current[index] === undefined || current[target] === undefined) return;
       const next = [...current];
       [next[index], next[target]] = [next[target], next[index]];
       onSetAnswer(next);

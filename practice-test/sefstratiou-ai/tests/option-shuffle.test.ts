@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Children, createElement, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QuestionInput } from "../app/ExamSimulator";
 
 import {
   createOptionOrderMap,
@@ -116,6 +119,80 @@ test("ordering questions never start solved, including when a shuffle would retu
       assert.notDeepEqual(displayed[question.id], question.correct, `question ${question.id}, seed ${seed}`);
     }
   }
+});
+
+type MoveButtonProps = { children?: ReactNode; "aria-label"?: string; disabled?: boolean; onClick?: () => void };
+
+function moveButton(node: ReactNode, label: string): MoveButtonProps | undefined {
+  for (const child of Children.toArray(node)) {
+    if (!isValidElement<MoveButtonProps>(child)) continue;
+    if (child.type === "button" && child.props["aria-label"] === label) return child.props;
+    const found = moveButton(child.props.children, label);
+    if (found) return found;
+  }
+}
+
+test("ordering controls move the displayed steps, guard the ends and resume the saved sequence", () => {
+  const question = questions.find((item) => item.type === "order");
+  assert.ok(question);
+  const initial = createOptionOrderMap([question], 123_456)[question.id];
+  assert.ok(Array.isArray(initial));
+  const original = [...initial];
+  const labels = question.options.map(({ id, text }) => ({
+    id,
+    html: renderToStaticMarkup(createElement("span", null, text)),
+  }));
+  const changes: string[][] = [];
+
+  function input(answer?: string[]) {
+    return QuestionInput({
+      question: question!,
+      optionOrder: initial,
+      answer,
+      onSetAnswer(value) {
+        assert.ok(Array.isArray(value));
+        changes.push(value);
+      },
+      onSetMapAnswer: assert.fail,
+      onToggleMulti: assert.fail,
+    });
+  }
+
+  function displayedIds(markup: string) {
+    const rows = markup.match(/<li>[\s\S]*?<\/li>/g) ?? [];
+    return rows.map((row) => labels.find((label) => row.includes(label.html))?.id);
+  }
+
+  const fresh = input();
+  const freshMarkup = renderToStaticMarkup(fresh);
+  assert.match(freshMarkup, /Confirm this order/);
+  assert.deepEqual(displayedIds(freshMarkup), original);
+  for (const label of ["Move item 1 up", `Move item ${initial.length} down`]) {
+    const button = moveButton(fresh, label);
+    assert.equal(button?.disabled, true);
+    assert.ok(button?.onClick);
+    button.onClick();
+  }
+  assert.deepEqual(changes, []);
+
+  const down = moveButton(fresh, "Move item 1 down");
+  assert.ok(down?.onClick);
+  down.onClick();
+  const expected = [original[1], original[0], ...original.slice(2)];
+  assert.deepEqual(changes, [expected]);
+  assert.deepEqual(initial, original);
+
+  // Restore the same JSON value that the attempt stores and pass it back through QuestionInput.
+  const saved: string[] = JSON.parse(JSON.stringify(changes[0]));
+  const resumed = input(saved);
+  const resumedMarkup = renderToStaticMarkup(resumed);
+  assert.match(resumedMarkup, /Order recorded/);
+  assert.deepEqual(displayedIds(resumedMarkup), saved);
+  const up = moveButton(resumed, "Move item 2 up");
+  assert.ok(up?.onClick);
+  up.onClick();
+  assert.deepEqual(changes, [expected, original]);
+  assert.deepEqual(saved, expected);
 });
 
 test("code-completion choices are shuffled independently for every blank", () => {
