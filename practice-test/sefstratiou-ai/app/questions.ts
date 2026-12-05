@@ -2477,7 +2477,7 @@ const questionDrafts: Question[] = [
       { id: "d", text: "A local Python virtual environment" },
     ],
     correct: "a",
-    explanation: "A Microsoft Foundry resource is the unified Azure resource boundary for projects and supported AI capabilities. Storage and Search can be connected resources, but neither replaces the Foundry resource or its project and governance boundary.",
+    explanation: "A Microsoft Foundry resource with kind AIServices provides the parent for Foundry projects and supports models, agents, evaluations, and Foundry Tools. A standalone Azure OpenAI resource supports OpenAI models and APIs, including fine-tuning and batch jobs. This workload also needs Agent Service and tools such as Speech and Language. A classic hub uses the older hub-based architecture.",
     source: sources.foundryResource,
   },
   {
@@ -2532,7 +2532,7 @@ const questionDrafts: Question[] = [
       { id: "d", text: "Reader at the project scope" },
     ],
     correct: "a",
-    explanation: "Foundry Agent Consumer grants endpoint interaction without development permissions. Assigning it at the individual agent scope further limits the principal to that agent; Reader and Contributor do not provide the required data-plane interaction permission.",
+    explanation: "Foundry Agent Consumer at the individual agent scope lets the service principal call that agent's endpoint. Foundry User (formerly Azure AI User) grants development permissions across the project when assigned at project scope, and across its projects when assigned at resource scope. Reader lacks the data-plane permission to call the endpoint.",
     source: sources.foundryRbac,
   },
   {
@@ -2605,7 +2605,7 @@ const questionDrafts: Question[] = [
     ],
     correct: ["a", "b"],
     selectCount: 2,
-    explanation: "Private endpoints provide private network interfaces, and private DNS resolves service names to those interfaces. Disabling public network access closes the public path; client-side keys and model settings do not provide network isolation.",
+    explanation: "Configure DNS so clients in the virtual network resolve the Foundry and Storage hostnames to their private endpoint IP addresses. Verify private connectivity, then disable public network access on both resources. Clients can still resolve a public address outside the virtual network, but requests over that path are rejected. Service endpoints and firewall rules can restrict access to a public endpoint without giving clients a private endpoint IP.",
     source: sources.foundryPrivateLink,
   },
   {
@@ -3034,7 +3034,7 @@ Content-Type: {{content_type}}
       { id: "d", text: "A GPT-image edit mask" },
     ],
     correct: "a",
-    explanation: "Document Intelligence provides a prebuilt invoice model for standard invoice fields and line items. Starting with that specialized model is more direct than applying a video, speech, or image-generation capability to structured business documents.",
+    explanation: "Document Intelligence provides a prebuilt invoice model for standard invoice fields and line items. Starting with the prebuilt model is more direct than training a custom neural or custom template model or configuring a custom Content Understanding analyzer when standard invoice extraction meets the requirement.",
     source: sources.documentToolChoice,
   },
   {
