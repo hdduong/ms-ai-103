@@ -7,44 +7,51 @@ const domain = "Implement generative AI and agentic solutions" as const;
 export const generativeQuestions: Question[] = [
   single({
     id: 167,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Isolate durable agent memory by end user",
     difficulty: "Advanced",
     skillId: "genai.agents",
     topicTags: ["agent-memory", "user-isolation", "scope"],
     variantGroup: "memory-per-user-scope",
-    stem: "A backend calls the same prompt agent for many customers. Each customer may keep durable preferences, but no preference can be visible to another customer. Which memory-tool scope should be configured?",
+    lifecycle: "preview",
+    stem: "A trusted backend uses one service identity to call a Foundry prompt agent for many authenticated customers. Which memory-tool configuration isolates durable preferences by customer?",
     options: [
       "A single static scope equal to the agent version name",
       "The literal scope {{$conversationId}} with no user identity header",
-      "The per-user scope {{$userId}}, with the backend sending the appropriate memory user identity",
+      "The {{$userId}} scope, with a backend-derived x-memory-user-id on every response call",
       "A scope based only on the Foundry project resource ID",
     ],
     correct: 2,
-    explanation: "The documented {{$userId}} scope resolves an end-user identity from the x-memory-user-id header or the caller's Entra identity. A static agent or project scope would intentionally share memory across users.",
+    explanation: "The preview memory tool resolves {{$userId}} from x-memory-user-id. Derive that header from the authenticated customer in the trusted backend. Without it, the tool falls back to the caller's Entra identity, which every customer shares in this scenario.",
     source: sources.memory,
   }),
   single({
     id: 168,
+    lastVerified: "2026-12-05",
     domain,
-    objective: "Choose conversation state rather than durable memory",
+    objective: "Keep a transient identifier within one support session",
     difficulty: "Intermediate",
     skillId: "genai.agents",
     topicTags: ["conversation", "memory", "state"],
     variantGroup: "conversation-versus-durable-memory",
-    stem: "An assistant must remember an order number during one support conversation, but policy forbids retaining it after that conversation ends. What should the design use?",
+    stem: "A support assistant needs an order number across turns to look up the same order. Only the application backend needs the number. The support application must retain no copy after the session closes. Which design meets the requirement?",
     options: [
-      "A shared memory store with a permanent static scope",
-      "Conversation state associated with that support session",
-      "A file-search vector store containing every conversation transcript",
-      "A system message containing the latest order number for every user",
+      "Use per-user durable memory and discard its reference when the customer closes the chat",
+      "Keep the number in private application session state, erase it at close, and send only sanitized context in stateless calls",
+      "Store the number in a service-managed conversation and start a new conversation at the next login",
+      "Log the order number against the chat ID for lookups and remove the chat ID from the browser at close",
     ],
     correct: 1,
-    explanation: "Conversation state preserves context within the active interaction without turning transient identifiers into durable cross-session memory. File search and a shared system message would create inappropriate persistence or disclosure.",
-    source: sources.memory,
+    explanation: "The backend can look up the order using its transient session value and send only the information needed for the answer. Use store=False without a durable conversation, omit the number from telemetry, and clear session state at close. Closing the UI alone does not delete a service-managed conversation.",
+    source: {
+      label: "Manage conversation state in the Azure OpenAI Responses API",
+      url: "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses",
+    },
   }),
   single({
     id: 169,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Choose file search for user-provided document grounding",
     difficulty: "Intermediate",
@@ -64,13 +71,14 @@ export const generativeQuestions: Question[] = [
   }),
   single({
     id: 170,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Require a configured retrieval tool for a response",
     difficulty: "Advanced",
     skillId: "genai.tools",
     topicTags: ["tool-choice", "file-search", "citations"],
     variantGroup: "file-search-tool-choice-required",
-    stem: "A diagnostic request must use the agent's configured file-search tool, but responses sometimes answer from model knowledge and omit citations. Which response setting directly addresses this behavior?",
+    stem: "File search is the only tool enabled for an agent's diagnostic request. The application must require a file-search call even when the model could answer from its own knowledge. Which response setting enforces this?",
     options: [
       "Set tool_choice to required for the response",
       "Raise temperature so the model explores more documents",
@@ -78,11 +86,12 @@ export const generativeQuestions: Question[] = [
       "Set max output tokens to the number of indexed files",
     ],
     correct: 0,
-    explanation: "For the documented file-search scenario, tool_choice='required' forces tool use for that response. It does not guarantee relevant evidence exists, so vector-store attachment and indexing must still be verified.",
+    explanation: "tool_choice='required' requires at least one tool call. With file search as the only available tool, it must be used. Verify that the response contains a completed search and sufficient retrieved evidence before presenting a grounded answer.",
     source: sources.fileSearch,
   }),
   single({
     id: 171,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Expose unambiguous OpenAPI operations to an agent",
     difficulty: "Advanced",
@@ -102,6 +111,7 @@ export const generativeQuestions: Question[] = [
   }),
   single({
     id: 172,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Choose a sequential workflow for ordered processing",
     difficulty: "Intermediate",
@@ -122,26 +132,31 @@ export const generativeQuestions: Question[] = [
   }),
   single({
     id: 173,
+    lastVerified: "2026-12-05",
     domain,
-    objective: "Reference a local workflow variable in Power Fx",
+    objective: "Read shared workflow state from a downstream executor",
     difficulty: "Advanced",
     skillId: "genai.tools",
-    topicTags: ["power-fx", "workflow-variable", "scope"],
-    variantGroup: "power-fx-local-variable-scope",
-    lifecycle: "preview",
-    stem: "A Foundry workflow saved a user response as a local variable named Var01. Which expression returns its uppercase value?",
+    topicTags: ["agent-framework", "workflow-state", "python"],
+    variantGroup: "agent-framework-workflow-state",
+    lifecycle: "ga",
+    stem: "In a Microsoft Agent Framework Python workflow, one executor calls ctx.set_state('response', reply), where reply is a string. A downstream executor in the same run must read that value and uppercase it. Which expression should it use?",
     options: [
-      "Upper(System.Var01)",
-      "Upper(Local.Var01)",
-      "ToUpper(Conversation.Var01)",
-      "Upper(Var01.Value.Text)",
+      "ctx.get_state('reply').upper()",
+      "ctx.get_state('response').upper()",
+      "ctx.set_state('response', '').upper()",
+      "ctx.response.upper()",
     ],
     correct: 1,
-    explanation: "Foundry workflow Power Fx expressions prefix local variables with Local., and Upper transforms a string to uppercase. System. is reserved for documented system variables rather than saved local values.",
-    source: sources.workflows,
+    explanation: "WorkflowContext.get_state reads the value by the exact key used by set_state. Calling upper() on that string returns its uppercase form. The local variable name reply is separate from the shared key, and set_state would overwrite the saved response.",
+    source: {
+      label: "Read and write state in Microsoft Agent Framework workflows",
+      url: "https://learn.microsoft.com/en-us/agent-framework/workflows/state",
+    },
   }),
   single({
     id: 174,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Place approval before a consequential tool call",
     difficulty: "Advanced",
@@ -157,11 +172,12 @@ export const generativeQuestions: Question[] = [
     ],
     correct: 1,
     explanation: "Approval must gate the consequential operation and cover the exact action and arguments that will execute. Post-action notification, hidden model reasoning, or blanket version approval cannot prevent an unwanted transaction.",
-    source: sources.workflows,
-    lifecycle: "preview",
+    source: sources.humanApproval,
+    lifecycle: "ga",
   }),
   single({
     id: 175,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Use explicit handoff criteria in a multi-agent design",
     difficulty: "Advanced",
@@ -181,6 +197,7 @@ export const generativeQuestions: Question[] = [
   }),
   single({
     id: 176,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Evaluate tool argument accuracy separately from final response quality",
     difficulty: "Advanced",
@@ -200,13 +217,15 @@ export const generativeQuestions: Question[] = [
   }),
   multi({
     id: 177,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Protect per-user durable memory",
     difficulty: "Advanced",
     skillId: "genai.agents",
     topicTags: ["memory", "privacy", "retention"],
     variantGroup: "memory-privacy-controls",
-    stem: "Which two practices are recommended when an agent stores durable user memory?",
+    lifecycle: "preview",
+    stem: "A team uses the preview memory store in Foundry Agent Service to retain user preferences. Which two practices protect the stored preferences?",
     options: [
       "Use one shared static scope so recommendations improve across customers",
       "Map the memory scope to the end user and enforce per-user access controls",
@@ -219,6 +238,7 @@ export const generativeQuestions: Question[] = [
   }),
   multi({
     id: 178,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Design a safe OpenAPI tool contract",
     difficulty: "Advanced",
@@ -238,6 +258,7 @@ export const generativeQuestions: Question[] = [
   }),
   {
     id: 179,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Configure per-user agent memory in Python",
@@ -247,9 +268,9 @@ export const generativeQuestions: Question[] = [
     skillId: "genai.agents",
     topicTags: ["memory-search-tool", "scope", "python"],
     variantGroup: "memory-search-tool-python",
-    lastVerified: "2026-09-01",
+
     lifecycle: "preview",
-    stem: "Complete the memory tool so the service resolves a separate memory scope for each end user.",
+    stem: "A trusted backend uses one service identity. On each response request it sets x-memory-user-id from the authenticated customer. Complete the preview memory tool with per-user scope and a five-minute inactivity delay.",
     code: `from azure.ai.projects.models import MemorySearchPreviewTool
 
 memory_tool = MemorySearchPreviewTool(
@@ -270,11 +291,12 @@ memory_tool = MemorySearchPreviewTool(
       ] },
     ],
     correct: { memory_scope: "user", update_delay: "five_minutes" },
-    explanation: "The {{$userId}} placeholder enables per-user isolation when the request supplies the appropriate identity. The documented default-style production delay is five minutes; tiny test delays cause excessive memory updates.",
+    explanation: "The tool resolves {{$userId}} from the trusted x-memory-user-id header on each response. A 300-second update_delay waits five minutes of inactivity before the memory update. Without the header, this backend's shared Entra identity would resolve to a common scope.",
     source: sources.memory,
   },
   {
     id: 180,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Attach a vector store to the file search tool",
@@ -282,19 +304,17 @@ memory_tool = MemorySearchPreviewTool(
     type: "code",
     language: "json",
     skillId: "genai.rag",
-    topicTags: ["file-search", "vector-store", "tool-resources"],
+    topicTags: ["file-search", "vector-store", "prompt-agent"],
     variantGroup: "file-search-vector-store-json",
-    lastVerified: "2026-09-01",
-    stem: "Complete the agent configuration so file search can retrieve from the prepared vector store.",
+
+    stem: "Complete the tools portion of a current Foundry prompt-agent definition. Its prepared vector store has the ID vs_abc123.",
     code: `{
   "tools": [
-    { "type": "{{tool_type}}" }
-  ],
-  "tool_resources": {
-    "file_search": {
+    {
+      "type": "{{tool_type}}",
       "vector_store_ids": ["{{vector_store_id}}"]
     }
-  }
+  ]
 }`,
     blanks: [
       { id: "tool_type", label: "Tool type", options: [
@@ -309,11 +329,12 @@ memory_tool = MemorySearchPreviewTool(
       ] },
     ],
     correct: { tool_type: "file", vector_store_id: "store_id" },
-    explanation: "The agent must declare the file_search tool and attach a vector-store ID through its file-search resources. A file ID or conversation ID does not identify the indexed retrieval collection.",
+    explanation: "The file_search tool in the prompt-agent definition takes vector_store_ids directly. A vector store identifies the indexed collection available to this tool. An individual file ID or conversation ID does not identify that collection.",
     source: sources.fileSearch,
   },
   {
     id: 181,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Force configured tool use for a diagnostic response",
@@ -323,7 +344,7 @@ memory_tool = MemorySearchPreviewTool(
     skillId: "genai.tools",
     topicTags: ["responses-api", "tool-choice", "file-search"],
     variantGroup: "responses-required-tool-choice",
-    lastVerified: "2026-09-01",
+
     stem: "Complete the response call so at least one configured tool must be used for this diagnostic request.",
     code: `response = openai_client.responses.create(
     model=model_deployment,
@@ -344,6 +365,7 @@ memory_tool = MemorySearchPreviewTool(
   },
   {
     id: 182,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Match agent state requirements to the correct mechanism",
@@ -352,20 +374,21 @@ memory_tool = MemorySearchPreviewTool(
     skillId: "genai.agents",
     topicTags: ["conversation", "memory", "file-search"],
     variantGroup: "agent-state-mechanism-matrix",
-    lastVerified: "2026-09-01",
+
+    lifecycle: "preview",
     stem: "For each requirement, select the most appropriate agent mechanism.",
     rows: [
-      { id: "turns", text: "Preserve context only across turns in the current support session" },
+      { id: "turns", text: "Carry forward the turns of one support session under the application's retention policy" },
       { id: "preference", text: "Remember a user's durable communication preference across sessions" },
       { id: "manual", text: "Ground an answer in a newly uploaded product manual" },
     ],
     columns: [
-      { id: "conversation", text: "Conversation state" },
-      { id: "memory", text: "Per-user memory store" },
+      { id: "conversation", text: "Conversation state assigned to that session" },
+      { id: "memory", text: "Per-user Foundry memory store (preview)" },
       { id: "file", text: "File search with an attached vector store" },
     ],
     correct: { turns: "conversation", preference: "memory", manual: "file" },
-    explanation: "Conversation state is session-scoped, a per-user memory store supports durable learned preferences, and file search provides retrieval over uploaded documents. Treating these as interchangeable creates retention or grounding errors.",
+    explanation: "Assign one conversation to each support session and manage its retention explicitly. A service-managed conversation can persist after the UI session closes. The preview per-user memory store handles durable preferences, and file search retrieves evidence from an uploaded manual.",
     source: sources.memory,
   },
 ];

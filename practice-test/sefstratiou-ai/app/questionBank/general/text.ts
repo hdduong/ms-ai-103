@@ -7,6 +7,7 @@ const domain = "Implement text analysis solutions" as const;
 export const textQuestions: Question[] = [
   single({
     id: 190,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Mitigate mixed-language input limitations in Translator",
     difficulty: "Advanced",
@@ -26,6 +27,7 @@ export const textQuestions: Question[] = [
   }),
   single({
     id: 191,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Handle an expired Custom Speech model correctly",
     difficulty: "Advanced",
@@ -45,6 +47,7 @@ export const textQuestions: Question[] = [
   }),
   single({
     id: 192,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Use PII detection to redact sensitive text",
     difficulty: "Intermediate",
@@ -64,6 +67,7 @@ export const textQuestions: Question[] = [
   }),
   multi({
     id: 193,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Design a privacy-aware PII processing path",
     difficulty: "Advanced",
@@ -83,6 +87,7 @@ export const textQuestions: Question[] = [
   }),
   {
     id: 194,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Redact detected PII with the Python SDK",
@@ -92,7 +97,7 @@ export const textQuestions: Question[] = [
     skillId: "text.language",
     topicTags: ["pii", "python-sdk", "redacted-text"],
     variantGroup: "pii-python-redaction",
-    lastVerified: "2026-09-01",
+
     stem: "Complete the code that detects PII in one message and returns the service-produced redacted text.",
     code: `result = client.{{operation}}(
     documents=[message],
@@ -118,6 +123,7 @@ safe_for_diagnostics = result.{{output_field}}`,
   },
   {
     id: 195,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Translate one language-homogeneous segment with REST",
@@ -127,7 +133,7 @@ safe_for_diagnostics = result.{{output_field}}`,
     skillId: "text.translation",
     topicTags: ["translator", "rest", "source-language"],
     variantGroup: "translator-segment-rest-request",
-    lastVerified: "2026-09-01",
+
     stem: "The application has isolated a French segment from a mixed-language message. Complete the request that translates only this segment to English.",
     code: `POST https://api.cognitive.microsofttranslator.com/{{operation}}?api-version=3.0&from={{source_language}}&to=en
 Ocp-Apim-Subscription-Key: {translator-key}
@@ -152,6 +158,7 @@ Content-Type: application/json
   },
   {
     id: 196,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Order a mixed-language translation pipeline",
@@ -160,7 +167,7 @@ Content-Type: application/json
     skillId: "text.translation",
     topicTags: ["translator", "segmentation", "quality-review"],
     variantGroup: "mixed-language-translation-order",
-    lastVerified: "2026-09-01",
+
     stem: "Arrange the processing stages for a message that contains several language-homogeneous segments.",
     options: [
       { id: "segment", text: "Separate the message into language-homogeneous segments" },

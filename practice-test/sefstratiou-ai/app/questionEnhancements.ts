@@ -32,13 +32,13 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "Generate alt text from catalog metadata and use the image only to verify the product category",
   },
   7: {
-    a: "A custom Content Understanding analyzer with a field schema, content output, and detailed grounding",
+    a: "A custom Content Understanding document analyzer with a campaign field schema and Markdown content output",
     b: "A Document Intelligence custom neural model trained on labeled campaign PDFs",
     c: "The Document Intelligence prebuilt layout model followed by application-written extraction rules",
     d: "An Azure AI Search skillset that runs OCR and maps the resulting text directly to the index",
   },
   8: {
-    a: "Full-text keyword search to preserve exact product names, codes, and phrases",
+    a: "Full-text search for descriptive text and a whole-value keyword analyzer for the product-code field",
     b: "Vector search over campaign content to retrieve conceptually similar material",
     c: "Semantic reranking applied to the merged keyword and vector result set",
     d: "A scoring profile that boosts recently modified documents after a keyword-only query",
@@ -67,7 +67,7 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
   16: {
     a: "Prompt Shields for direct user-prompt attacks and indirect attacks in documents",
     b: "Analyze Text and Analyze Image APIs for harm-category severity classification",
-    c: "Task adherence checks for agent tool calls that may be misaligned or premature",
+    c: "Task Adherence (preview) to flag proposed tool calls that appear misaligned or premature",
     d: "Groundedness detection for comparing generated answers with supplied source material",
     e: "Protected-material detection for identifying known text or code in generated output",
   },
@@ -96,8 +96,9 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "A clear schema that declares properties but omits required fields and allows undeclared arguments",
   },
   23: {
+    a: "A handoff workflow that allows authorized specialists to take control and route the case back to triage",
     b: "A fixed sequential workflow that invokes billing, technical, and compliance once in the same order",
-    c: "A handoff workflow in which the active specialist transfers control and cannot rejoin the discussion",
+    c: "A group chat where a manager selects speakers to deliberate on the case in a shared discussion",
     d: "A concurrent fan-out workflow that runs all specialists once and merges their independent answers",
   },
   24: {
@@ -137,14 +138,14 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "The Foundry project resource ID and a bearer token acquired once during application startup",
   },
   31: {
-    b: "Link turns only through previous_response_id and retain every response chain after the session ends",
+    b: "Link turns with previous_response_id and resume the last chain whenever the same user opens a new session",
     c: "Store every user's message in one application-wide history and pass the complete history on each turn",
     d: "Put session messages into a shared vector store and retrieve the nearest messages for every user",
   },
   33: {
     a: "Route simple, evaluated request classes to a smaller model that meets their quality target",
     b: "Remove redundant instructions and retrieved passages while preserving required evidence",
-    c: "Measure token consumption by feature and enforce explicit budgets, thresholds, or alerts",
+    c: "Track tokens by feature and use a threshold to shorten redundant context or route eligible calls to a lower-cost model",
     d: "Cache generated answers across users without partitioning the cache by identity or authorization context",
     e: "Truncate every prompt and retrieval result to one fixed size before evaluating whether required evidence is lost",
   },
@@ -164,7 +165,7 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "Use a custom object detector to locate the gauge, then assume any detected gauge is above threshold",
   },
   38: {
-    b: "Use Azure AI Video Indexer and keep its standard transcript and insights without the required custom output schema",
+    b: "A Video Indexer workflow that publishes its standard transcript, scenes and visual insights as delivered",
     c: "Combine Speech transcription with periodic-frame OCR and merge the results without a shared segment timeline",
     d: "Send the entire video to a multimodal model for one summary and discard segment-level source locations",
   },
@@ -179,7 +180,7 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "Upload completed calls for batch transcription and translate the batch output after the call ends",
   },
   42: {
-    a: "Azure Translator Text in Foundry Tools, called directly for each already-extracted text segment",
+    a: "Send batches of extracted segments directly to Azure Translator Text within its request limits",
     b: "Create temporary documents from the segments and submit each file to Document Translation",
     c: "Send every segment to a general language model with a translation instruction and no terminology controls",
     d: "Convert the segments to synthetic speech and use Speech Translation on the generated audio",
@@ -229,11 +230,11 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
   },
   55: {
     a: "Use a layout analyzer without a business-field schema and infer all claim values later from plain text",
-    e: "Declare the required field schema but disable detailed output so confidence and source locations are omitted",
+    e: "Return detailed document layout while disabling field-source and confidence estimation and omitting the field schema",
   },
   56: {
-    a: "Data Zone Standard with pay-per-token capacity and dynamic quota enabled",
-    b: "Regional Provisioned in one EU region without the required EU data-zone deployment scope",
+    a: "Data Zone Standard with pay-per-token billing and routing within the EU data zone",
+    b: "Regional Provisioned with reserved capacity scoped to one Azure geography within the EU",
     d: "Global Provisioned with reserved capacity that can process requests outside the EU data zone",
   },
   57: {
@@ -246,12 +247,12 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "Use a multimodal model with the image and manual but require it to choose Yes or No even when evidence is missing",
   },
   60: {
-    a: "Full-text search that preserves exact matches for error codes and part identifiers",
+    a: "Full-text retrieval using an identifier-preserving analyzer on error codes and part numbers",
     b: "Vector search that retrieves instructions with conceptually similar technical meaning",
-    c: "A pre-scoring filter for equipment family, approval state, and effective revision",
+    c: "A tenant, equipment and current-revision filter applied during HNSW graph traversal (preFilter)",
     d: "Semantic reranking applied after reciprocal-rank fusion of keyword and vector results",
     e: "Use semantic keyword search without vectors and boost every document from the selected equipment family",
-    f: "Use hybrid retrieval but apply the equipment and revision authorization filters only after vector scoring",
+    f: "Keep filterable metadata but use postFilter on each shard's vector candidates for tenant, equipment and revision",
   },
   62: {
     a: "Write separate traces for retrieval, each specialist, and publication without propagating a parent context",
@@ -267,8 +268,8 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     a: "Detected tone and sentiment represented in the declared campaign-review output",
     b: "Extracted product names and disclosure references that can be checked against policy",
     c: "A localized campaign summary that conforms to the downstream JSON schema",
-    d: "Run built-in sentiment analysis only and use the sentiment label as the complete copy-review result",
-    e: "Request a structured summary but omit retrieved disclosure text and product identifiers from the model context",
+    d: "Measured video frame rate and the exact frame numbers where the product appears on screen",
+    e: "An independently verified compliance approval from the bank's authorized human reviewer",
   },
   65: {
     b: "Use standard Video Indexer insights without defining the campaign-specific fields or grounding contract",
@@ -355,8 +356,8 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
   },
   90: {
     a: "Pronunciation through SSML phonemes or a referenced pronunciation lexicon",
-    b: "Pauses, emphasis, and sentence delivery through SSML prosody elements",
-    c: "Voice selection together with speaking rate, pitch, volume, and other prosody controls",
+    b: "Pauses with <break> and emphasis with <emphasis> on a voice that supports it",
+    c: "Voice selection with <voice> and speaking rate, pitch or volume with <prosody>",
     d: "The audio container, codec, and sample rate selected for the synthesized output file",
     e: "The Azure region and deployment capacity assigned to a custom voice endpoint",
   },
@@ -371,11 +372,11 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "Store one search document per manual with all chunks in a collection field and no repeated parent fields",
   },
   93: {
-    d: "Declare the field schema but disable detailed output and discard confidence and source locations",
+    d: "Enable returnDetails alone and assume it requests source locations and confidence for every field",
     e: "Use a layout-only analyzer without the custom business fields required by downstream automation",
   },
   94: {
-    a: "preFilter, so the tenant predicate runs before vector candidate scoring",
+    a: "preFilter, which tests the predicate during the vector search on each shard",
     b: "postFilter, which applies the tenant predicate after vector candidates have been selected",
     c: "strictPostFilter, which filters only the final global top-k vector results",
     d: "No service filter; include the tenant rule in the grounding prompt after retrieval",
@@ -391,9 +392,9 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "Reader at the individual agent scope",
   },
   103: {
-    b: "Whether the principal has Reader at the project scope but no Foundry data-plane role",
-    c: "Whether the same token should instead use the Azure Resource Manager audience for the project request",
-    d: "Whether the principal has Search Index Data Reader only on the connected search service",
+    b: "Add the Azure Resource Manager Reader role on the project to authorize inference",
+    c: "Replace the Foundry token with an Azure Resource Manager token for the same request",
+    d: "Grant Search Index Data Reader on a connected Search service to authorize the Foundry model call",
   },
   104: {
     b: "Create an equivalent project-level connection in every project and give each team Contributor on the Foundry resource",
@@ -426,7 +427,7 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
   },
   116: {
     b: "A 512 × 512 mask with the same aspect ratio, relying on the service to scale it to the source image",
-    c: "A 1024 × 1024 mask whose selected pixels identify the area that must remain unchanged",
+    c: "A 1024 × 1024 mask with fully transparent pixels over the product and opaque pixels over the wall",
     d: "A 1024 × 768 mask that covers only the visible foreground portion of the square source image",
   },
   117: {
@@ -466,7 +467,7 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
     d: "Train a custom classifier to identify each visual variant, then use prebuilt layout without custom field extraction",
   },
   130: {
-    d: "Declare the fields but disable detailed output so confidence and source grounding aren't retained",
+    d: "Discard document field grounding and media timestamps as soon as a field value is produced",
     e: "Return one free-form text field and let downstream code infer every business value without typed declarations",
   },
 };

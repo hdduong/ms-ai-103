@@ -7,6 +7,7 @@ const domain = "Implement information extraction solutions" as const;
 export const extractionQuestions: Question[] = [
   single({
     id: 197,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Pair chunking and embedding skills for integrated vectorization",
     difficulty: "Intermediate",
@@ -26,6 +27,7 @@ export const extractionQuestions: Question[] = [
   }),
   single({
     id: 198,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Generate normalized images for downstream OCR enrichment",
     difficulty: "Intermediate",
@@ -45,32 +47,37 @@ export const extractionQuestions: Question[] = [
   }),
   single({
     id: 199,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Choose Content Understanding for variable multimodal extraction",
     difficulty: "Intermediate",
     skillId: "extraction.content",
     topicTags: ["content-understanding", "document-intelligence", "schema"],
     variantGroup: "variable-multimodal-extraction-tool-choice",
-    stem: "An intake package can contain free-form PDFs, photographs, audio, and video, and the output must follow one custom business schema. Which service is the better primary fit?",
+    stem: "An intake package can contain free-form PDFs, photographs, standalone audio, and video. Each file must map to the same custom business fields. Which service design meets that requirement?",
     options: [
       "A fixed-layout Document Intelligence custom template model for every media type",
-      "Content Understanding with a schema-based multimodal analyzer",
+      "Route each file to a Content Understanding analyzer for its modality, with a shared business field schema",
       "Translator document translation without an extraction schema",
       "Azure AI Search semantic ranking without an ingestion pipeline",
     ],
     correct: 1,
-    explanation: "Content Understanding analyzers are designed for schema-based extraction across documents, images, audio, and video. Document Intelligence remains strong for supported document-centric and stable-layout workloads but is not a universal multimedia parser.",
-    source: sources.contentUnderstanding,
+    explanation: "A custom Content Understanding analyzer is based on one modality, such as document, image, audio, or video. Define the relevant business fields for each analyzer and map the results to the same schema. A document template alone cannot process standalone audio and video.",
+    source: {
+      label: "Configure modality-specific Content Understanding analyzers",
+      url: "https://learn.microsoft.com/en-us/azure/ai-services/content-understanding/how-to/migration-preview-to-ga",
+    },
   }),
   multi({
     id: 200,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Configure a complete integrated vectorization pipeline",
     difficulty: "Advanced",
     skillId: "extraction.search",
     topicTags: ["indexer", "vectorizer", "embedding-model"],
     variantGroup: "integrated-vectorization-model-consistency",
-    stem: "Which two configurations are required for consistent integrated vectorization at indexing and query time?",
+    stem: "An Azure AI Search index must make long documents searchable by passage and vectorize users' text queries. Which two configurations are required for this integrated vectorization pipeline?",
     options: [
       "Use a skillset that chunks content and generates vectors during indexing",
       "Use unrelated embedding models for indexing and query-time vectorization to increase diversity",
@@ -83,6 +90,7 @@ export const extractionQuestions: Question[] = [
   }),
   {
     id: 201,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Declare chunking and embedding skills in a Search skillset",
@@ -92,20 +100,27 @@ export const extractionQuestions: Question[] = [
     skillId: "extraction.search",
     topicTags: ["skillset", "text-split", "azure-openai-embedding"],
     variantGroup: "integrated-vectorization-skillset-json",
-    lastVerified: "2026-09-01",
-    stem: "Complete the skill types for a pipeline that chunks document content and then creates an Azure OpenAI vector for each chunk.",
+
+    stem: "An Azure AI Search service has a system-assigned identity authorized to use the embedding deployment. Complete the skill types that split document text and produce a vector for each resulting chunk.",
     code: `{
   "name": "rag-skillset",
   "skills": [
     {
       "@odata.type": "{{split_skill}}",
       "context": "/document",
-      "textSplitMode": "pages"
+      "textSplitMode": "pages",
+      "maximumPageLength": 2000,
+      "inputs": [{ "name": "text", "source": "/document/content" }],
+      "outputs": [{ "name": "textItems", "targetName": "pages" }]
     },
     {
       "@odata.type": "{{embedding_skill}}",
       "context": "/document/pages/*",
-      "deploymentName": "text-embedding-3-small"
+      "resourceUri": "https://contoso-ai.openai.azure.com",
+      "deploymentId": "passage-embeddings",
+      "modelName": "text-embedding-3-small",
+      "inputs": [{ "name": "text", "source": "/document/pages/*" }],
+      "outputs": [{ "name": "embedding", "targetName": "vector" }]
     }
   ]
 }`,
@@ -122,11 +137,15 @@ export const extractionQuestions: Question[] = [
       ] },
     ],
     correct: { split_skill: "split", embedding_skill: "embedding" },
-    explanation: "SplitSkill chunks the document text, and AzureOpenAIEmbeddingSkill generates vectors over those chunks. OCR, merge, language-detection, and sentiment skills do not create this chunk-and-vector sequence.",
-    source: sources.integratedVectorization,
+    explanation: "SplitSkill writes textItems to /document/pages. AzureOpenAIEmbeddingSkill runs on each page, sends its text to the deployment identified by deploymentId, and attaches an embedding named vector to the page. The resourceUri locates the model host and modelName identifies the deployed embedding model.",
+    source: {
+      label: "Azure OpenAI Embedding skill reference",
+      url: "https://learn.microsoft.com/en-us/azure/search/cognitive-search-skill-azure-openai-embedding",
+    },
   },
   {
     id: 202,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Order integrated vectorization components",
@@ -135,7 +154,7 @@ export const extractionQuestions: Question[] = [
     skillId: "extraction.search",
     topicTags: ["integrated-vectorization", "indexer", "query-vectorizer"],
     variantGroup: "integrated-vectorization-pipeline-order",
-    lastVerified: "2026-09-01",
+
     stem: "Arrange the indexing path from source content to searchable chunk vectors.",
     options: [
       { id: "retrieve", text: "The indexer retrieves content from the configured data source" },
@@ -149,6 +168,7 @@ export const extractionQuestions: Question[] = [
   },
   {
     id: 203,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Match extraction requirements to pipeline outputs",
@@ -157,7 +177,7 @@ export const extractionQuestions: Question[] = [
     skillId: "extraction.documents",
     topicTags: ["normalized-images", "structured-output", "markdown"],
     variantGroup: "extraction-output-selection",
-    lastVerified: "2026-09-01",
+
     stem: "Match each downstream requirement to the most useful extraction output.",
     prompts: [
       { id: "ocr", text: "Run OCR over images embedded in an indexed PDF" },

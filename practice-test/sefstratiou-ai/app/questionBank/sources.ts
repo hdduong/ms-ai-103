@@ -32,8 +32,12 @@ export const expansionSources = {
     url: "https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/file-search",
   },
   workflows: {
-    label: "Foundry workflows (preview)",
-    url: "https://learn.microsoft.com/en-us/azure/foundry/agents/concepts/workflow",
+    label: "Microsoft Agent Framework orchestration patterns",
+    url: "https://learn.microsoft.com/en-us/agent-framework/workflows/orchestrations/",
+  },
+  humanApproval: {
+    label: "Human-in-the-loop workflows in Microsoft Agent Framework",
+    url: "https://learn.microsoft.com/en-us/agent-framework/workflows/human-in-the-loop",
   },
   openApi: {
     label: "OpenAPI tools for Foundry agents",

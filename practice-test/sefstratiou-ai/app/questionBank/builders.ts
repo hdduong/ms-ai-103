@@ -8,6 +8,7 @@ import type {
 type Source = { label: string; url: string };
 type Metadata = {
   skillId: string;
+  lastVerified: string;
   topicTags: string[];
   variantGroup: string;
   lifecycle?: "ga" | "preview";
@@ -36,7 +37,6 @@ export function single(
     type: "single",
     options: spec.options.map((text, index) => ({ id: optionIds[index], text })),
     correct: optionIds[spec.correct],
-    lastVerified: "2026-09-01",
   };
 }
 
@@ -50,6 +50,5 @@ export function multi(
     options: spec.options.map((text, index) => ({ id: optionIds[index], text })),
     correct: spec.correct.map((index) => optionIds[index]),
     selectCount: spec.correct.length,
-    lastVerified: "2026-09-01",
   };
 }

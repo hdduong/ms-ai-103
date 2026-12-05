@@ -83,7 +83,6 @@ export function withQuestionMetadata(question: Question): Question {
     ...question,
     skillId,
     topicTags: question.topicTags?.length ? question.topicTags : [skillId],
-    lastVerified: question.lastVerified ?? "2026-09-01",
     variantGroup: question.variantGroup ?? `${skillId}:${slugify(question.objective)}`,
     lifecycle,
     ...(question.type === "decision"

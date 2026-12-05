@@ -7,6 +7,7 @@ const domain = "Implement computer vision solutions" as const;
 export const visionQuestions: Question[] = [
   single({
     id: 183,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Ground visual answers in observable evidence",
     difficulty: "Intermediate",
@@ -26,6 +27,7 @@ export const visionQuestions: Question[] = [
   }),
   single({
     id: 184,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Use a mask for a bounded image edit",
     difficulty: "Intermediate",
@@ -45,6 +47,7 @@ export const visionQuestions: Question[] = [
   }),
   single({
     id: 185,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Decode base64 image-generation output",
     difficulty: "Advanced",
@@ -64,6 +67,7 @@ export const visionQuestions: Question[] = [
   }),
   multi({
     id: 186,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Generate accessible descriptions without inventing detail",
     difficulty: "Advanced",
@@ -83,6 +87,7 @@ export const visionQuestions: Question[] = [
   }),
   multi({
     id: 187,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Protect a multimodal workflow from harmful content and document attacks",
     difficulty: "Advanced",
@@ -93,15 +98,19 @@ export const visionQuestions: Question[] = [
     options: [
       "Classify the image with the applicable content-safety controls",
       "Increase image resolution so hidden instructions become trustworthy",
-      "Run Prompt Shields or equivalent document-attack detection on untrusted grounding content",
+      "Extract the printed text with OCR and pass it to Prompt Shields as untrusted document text",
       "Let the vision model follow printed instructions before the system message",
     ],
     correct: [0, 2],
-    explanation: "Content classification and indirect prompt-attack detection address different threat categories and should be layered. Better resolution does not establish trust, and untrusted text must never override system policy.",
-    source: sources.promptShields,
+    explanation: "Image harm classification scores the visual content. For instructions printed in the image, first extract readable text and submit it in the Shield Prompt API's documents array. Screen the result before grounding, and continue to treat retrieved text as untrusted.",
+    source: {
+      label: "Shield Prompt REST operation",
+      url: "https://learn.microsoft.com/en-us/rest/api/contentsafety/text-operations/shield-prompt?view=rest-contentsafety-2024-09-01",
+    },
   }),
   {
     id: 188,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Decode an image-generation response in Python",
@@ -111,7 +120,7 @@ export const visionQuestions: Question[] = [
     skillId: "vision.generation",
     topicTags: ["image-generation", "python", "base64"],
     variantGroup: "image-output-decode-python",
-    lastVerified: "2026-09-01",
+
     stem: "Complete the code that converts the encoded response into image bytes and saves them.",
     code: `import base64
 
@@ -138,6 +147,7 @@ with open("campaign.png", "wb") as output:
   },
   {
     id: 189,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Match visual workloads to the appropriate mechanism",
@@ -146,7 +156,7 @@ with open("campaign.png", "wb") as output:
     skillId: "vision.understanding",
     topicTags: ["multimodal", "image-editing", "content-safety"],
     variantGroup: "vision-workload-mechanism-matrix",
-    lastVerified: "2026-09-01",
+
     stem: "For each requirement, select the most direct mechanism.",
     rows: [
       { id: "question", text: "Answer a question about relationships visible in a photograph" },
