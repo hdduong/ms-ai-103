@@ -12,8 +12,8 @@ The simulator provides a full 51-question attempt, timed and study modes, a case
 ## Features
 
 - 226 original, blueprint-aligned questions
-- 51 questions selected for each attempt
-- One seven-question, long-form case study selected from a pool of seven
+- Timed attempt: 51 questions. Study run: all 226 questions
+- One seven-question, long-form case study selected from a pool of seven in a timed attempt; a study run includes every case study
 - 41 independent scenarios selected from a pool of 165
 - One three-item Yes/No decision sequence selected from a pool of four sequences
 - History-aware question rotation that prefers unseen and least-recently-seen items
@@ -33,7 +33,7 @@ The simulator provides a full 51-question attempt, timed and study modes, a case
 
 ## Exam composition
 
-Every attempt contains 51 questions distributed as follows:
+A timed attempt contains 51 questions distributed as follows:
 
 | Skills measured | Official range | Questions per attempt |
 | --- | ---: | ---: |
@@ -43,7 +43,7 @@ Every attempt contains 51 questions distributed as follows:
 | Implement text analysis solutions | 10–15% | 7 |
 | Implement information extraction solutions | 10–15% | 7 |
 
-The delivery order is 41 reviewable independent questions, one reviewable seven-question case study, and a final three-item Yes/No sequence. Each case study contains 12–16 substantive paragraphs and 600–900 words distributed across several tabs to reproduce a sustained reading and cross-referencing workload. In the final sequence, each answer becomes permanent when you advance and there is no section review screen.
+The delivery order for a timed attempt is 41 reviewable independent questions, one reviewable seven-question case study, and a final three-item Yes/No sequence. A study run is untimed and includes the full bank: every independent question, every case study, and every decision sequence. Finished reports stay in this browser until you delete them. Each case study contains 12–16 substantive paragraphs and 600–900 words distributed across several tabs to reproduce a sustained reading and cross-referencing workload. In the final sequence, each answer becomes permanent when you advance and there is no section review screen.
 
 The question selection and displayed answer order are seeded for each attempt. They remain stable while navigating or resuming an attempt, but a new attempt produces a different selection and ordering. The selector holds both the domain distribution and the item-format mix constant, including nine code-completion questions and 17 interactive or special-format items. Within those hard constraints, it prefers questions, case studies, and decision sequences that the current browser has not seen recently.
 

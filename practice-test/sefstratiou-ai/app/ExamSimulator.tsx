@@ -18,7 +18,8 @@ import {
 import {
   createExamSelection,
   createExamSelectionFromIds,
-  EXAM_QUESTION_COUNT,
+  createFullBankSelection,
+  savedQuestionIdsStillExist,
 } from "./questionSelection";
 import {
   countSeenQuestionIds,
@@ -26,8 +27,11 @@ import {
   HISTORY_STORAGE_KEY,
   parseSelectionHistory,
   recordExamSelection,
+  recordVisitedItem,
+  startHistoryAttempt,
   type SelectionHistory,
 } from "./questionHistory";
+import { deleteReportById, upsertReportById } from "./reportArchive";
 
 type ExamScreen =
   | "welcome"
@@ -41,6 +45,7 @@ type QuestionAnswer = string | string[] | Record<string, string>;
 
 type SavedAttempt = {
   version: 4;
+  reportId: string;
   optionSeed: number;
   questionIds: number[];
   screen: ExamScreen;
@@ -61,6 +66,63 @@ type SavedAttempt = {
 };
 
 const STORAGE_KEY = "ai103-practice-attempt-v1";
+const ARCHIVE_KEY = "ai103-practice-reports-v1";
+
+function createReportId() {
+  return `report-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function withReportId(attempt: Omit<SavedAttempt, "reportId"> & { reportId?: string }): SavedAttempt {
+  return { ...attempt, reportId: attempt.reportId || createReportId() };
+}
+
+function readReportArchive(): SavedAttempt[] {
+  try {
+    const raw = window.localStorage.getItem(ARCHIVE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as { version?: number; reports?: SavedAttempt[] };
+    if (parsed.version !== 1 || !Array.isArray(parsed.reports)) return [];
+    return parsed.reports.map((report) => withReportId(report));
+  } catch {
+    return [];
+  }
+}
+
+function writeReportArchive(reports: SavedAttempt[]) {
+  window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify({ version: 1, reports }));
+}
+
+function rememberFinishedReport(report: SavedAttempt) {
+  const next = upsertReportById(readReportArchive(), report);
+  writeReportArchive(next);
+  return next;
+}
+
+function savedAttemptCanRestore(ids: number[] | undefined) {
+  if (!ids || !savedQuestionIdsStillExist(ids, new Set(questionPool.map((question) => question.id)))) {
+    return false;
+  }
+  try {
+    createExamSelectionFromIds(questionPool, caseStudyPool, ids);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function visitTarget(question: Question) {
+  return {
+    questionId: question.id,
+    caseStudyId:
+      question.section !== "general" && question.section !== "decision"
+        ? question.section
+        : undefined,
+    decisionSetId:
+      question.type === "decision"
+        ? question.decisionSetId ?? "secure-agent-rollout"
+        : undefined,
+  };
+}
 const EXAM_SECONDS = 100 * 60;
 const initialQuestionIds = createExamSelection(
   questionPool,
@@ -176,6 +238,26 @@ function answerIsCorrect(question: Question, answer?: QuestionAnswer) {
   }
   const map = answer as Record<string, string>;
   return Object.entries(question.correct).every(([key, value]) => map[key] === value);
+}
+
+function reportScore(report: SavedAttempt) {
+  try {
+    const selection = createExamSelectionFromIds(
+      questionPool,
+      caseStudyPool,
+      report.questionIds,
+    );
+    const correct = selection.questions.filter((question) =>
+      answerIsCorrect(question, report.answers[question.id]),
+    ).length;
+    return {
+      correct,
+      total: selection.questions.length,
+      scaled: Math.round((correct / selection.questions.length) * 1000),
+    };
+  } catch {
+    return null;
+  }
 }
 
 function optionText(question: Question, id: string) {
@@ -323,6 +405,8 @@ function MicrosoftMark() {
 export default function ExamSimulator() {
   const [hydrated, setHydrated] = useState(false);
   const [savedAttempt, setSavedAttempt] = useState<SavedAttempt | null>(null);
+  const [savedReports, setSavedReports] = useState<SavedAttempt[]>([]);
+  const [reportId, setReportId] = useState("");
   const [selectionHistory, setSelectionHistory] = useState<SelectionHistory>(
     createEmptySelectionHistory,
   );
@@ -429,6 +513,7 @@ export default function ExamSimulator() {
   const attemptState = useMemo<SavedAttempt>(
     () => ({
       version: 4,
+      reportId,
       optionSeed,
       questionIds,
       screen,
@@ -449,6 +534,7 @@ export default function ExamSimulator() {
     }),
     [
       screen,
+      reportId,
       optionSeed,
       questionIds,
       mode,
@@ -492,21 +578,37 @@ export default function ExamSimulator() {
         if (
           parsed.version === 4 &&
           parsed.screen !== "welcome" &&
-          parsed.questionIds?.length === EXAM_QUESTION_COUNT
+          savedAttemptCanRestore(parsed.questionIds)
         ) {
-          restoredAttempt = {
+          restoredAttempt = withReportId({
             ...parsed,
             version: 4,
-            questionIds: parsed.questionIds,
-          };
+            questionIds: parsed.questionIds ?? [],
+          });
         }
       }
     } catch {
       window.localStorage.removeItem(STORAGE_KEY);
     }
 
+    let reports = readReportArchive();
+    if (restoredAttempt?.screen === "results") {
+      const finished = withReportId(restoredAttempt);
+      reports = upsertReportById(reports, finished);
+      try {
+        writeReportArchive(reports);
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(finished));
+      }
+      restoredAttempt = null;
+    } else if (restoredAttempt) {
+      restoredAttempt = withReportId(restoredAttempt);
+    }
+
     const hydrationFrame = window.requestAnimationFrame(() => {
-      setSavedAttempt(restoredAttempt);
+      setSavedReports(reports);
+      setSavedAttempt(restoredAttempt && restoredAttempt.screen !== "results" ? restoredAttempt : null);
       setSelectionHistory(restoredHistory);
       setHydrated(true);
     });
@@ -514,18 +616,33 @@ export default function ExamSimulator() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated || screen === "welcome" || screen === "agreement") return;
+    if (!hydrated || screen === "welcome" || screen === "agreement" || screen === "results") return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(attemptState));
   }, [attemptState, hydrated, screen]);
 
   const finishExam = useCallback(() => {
-    const finished = Date.now();
-    setFinishedAt(finished);
+    const finishedAt = Date.now();
+    const id = reportId || createReportId();
+    const finished: SavedAttempt = {
+      ...attemptState,
+      reportId: id,
+      screen: "results",
+      finishedAt,
+    };
+    try {
+      setSavedReports(rememberFinishedReport(finished));
+    } catch {
+      setSavedReports((current) => upsertReportById(current, finished));
+    }
+    window.localStorage.removeItem(STORAGE_KEY);
+    setSavedAttempt(null);
+    setReportId(id);
+    setFinishedAt(finishedAt);
     setScreen("results");
     setLearnOpen(false);
     setOnBreak(false);
     setFinishDialog(null);
-  }, []);
+  }, [attemptState, reportId]);
 
   useEffect(() => {
     if (!deadline || mode !== "timed" || (screen !== "exam" && screen !== "review")) {
@@ -541,6 +658,14 @@ export default function ExamSimulator() {
     return () => window.clearInterval(timer);
   }, [deadline, finishExam, mode, screen]);
 
+  function noteStudyVisit(question: Question) {
+    setSelectionHistory((current) => {
+      const next = recordVisitedItem(current, visitTarget(question));
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
+
   const goToQuestion = useCallback(
     (id: number) => {
       const target = examQuestions.find((question) => question.id === id);
@@ -552,10 +677,11 @@ export default function ExamSimulator() {
       setViewed((previous) =>
         previous.includes(id) ? previous : [...previous, id],
       );
+      if (mode === "study" && !viewed.includes(id)) noteStudyVisit(target);
       setCaseTab(0);
       setNotice("");
     },
-    [examQuestions, lockedQuestions, lockedSections],
+    [examQuestions, lockedQuestions, lockedSections, mode, viewed],
   );
 
   const goPrevious = useCallback(() => {
@@ -616,15 +742,21 @@ export default function ExamSimulator() {
 
   function resetAttempt(nextMode: ExamMode = mode) {
     const nextSeed = createAttemptSeed();
-    const nextSelection = createExamSelection(
-      questionPool,
-      caseStudyPool,
-      nextSeed,
-      selectionHistory,
-    );
-    const nextHistory = recordExamSelection(selectionHistory, nextSelection);
+    const nextSelection = nextMode === "study"
+      ? createFullBankSelection(questionPool, caseStudyPool, nextSeed)
+      : createExamSelection(
+          questionPool,
+          caseStudyPool,
+          nextSeed,
+          selectionHistory,
+        );
+    const nextHistory = nextMode === "study"
+      ? selectionHistory
+      : recordExamSelection(selectionHistory, nextSelection);
     setSelectionHistory(nextHistory);
-    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory));
+    if (nextMode !== "study") {
+      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(nextHistory));
+    }
     setOptionSeed(nextSeed);
     setQuestionIds(nextSelection.questions.map((question) => question.id));
     setMode(nextMode);
@@ -642,6 +774,7 @@ export default function ExamSimulator() {
     setRemainingSeconds(EXAM_SECONDS);
     setStartedAt(0);
     setFinishedAt(0);
+    setReportId("");
     setLearnOpen(false);
     setCasePaneOpen(true);
     setCaseTab(0);
@@ -661,6 +794,39 @@ export default function ExamSimulator() {
     setHistoryNotice("Question history reset. Your next attempt will start a fresh rotation.");
   }
 
+  function deleteReport(id: string) {
+    let next: SavedAttempt[];
+    try {
+      next = deleteReportById(readReportArchive(), id);
+      writeReportArchive(next);
+    } catch {
+      next = deleteReportById(savedReports, id);
+    }
+    setSavedReports(next);
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (raw && (JSON.parse(raw) as SavedAttempt).reportId === id) {
+        window.localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+    setSavedAttempt((current) => (current?.reportId === id ? null : current));
+    if (reportId === id) {
+      setReportId("");
+      setScreen("welcome");
+    }
+  }
+
+  function exitReport() {
+    setScreen("welcome");
+    try {
+      setSavedReports(readReportArchive());
+    } catch {
+      // Keep the list already on screen.
+    }
+  }
+
   function startNew(nextMode: ExamMode) {
     resetAttempt(nextMode);
     setScreen("agreement");
@@ -669,6 +835,7 @@ export default function ExamSimulator() {
   function resumeAttempt(saved: SavedAttempt) {
     setOptionSeed(saved.optionSeed ?? createAttemptSeed());
     setQuestionIds(saved.questionIds);
+    setReportId(saved.reportId);
     setMode(saved.mode);
     setAccepted(saved.accepted);
     setCurrentId(saved.currentId);
@@ -703,6 +870,14 @@ export default function ExamSimulator() {
     setViewed([examQuestions[0].id]);
     setCurrentSection(sectionOrder[0]);
     setReviewSection(sectionOrder[0]);
+    if (mode === "study") {
+      setSelectionHistory((current) => {
+        const started = startHistoryAttempt(current);
+        const next = recordVisitedItem(started, visitTarget(examQuestions[0]));
+        window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+    }
   }
 
   function setAnswer(answer: QuestionAnswer) {
@@ -891,16 +1066,45 @@ export default function ExamSimulator() {
             </button>
             <button className="mode-card" onClick={() => startNew("study")}>
               <span className="mode-icon light">∞</span>
-              <span><strong>Study run</strong><small>Untimed · instant feedback and explanations</small></span>
+              <span><strong>Study run</strong><small>All {questionPool.length} questions · untimed · review misses at the end</small></span>
               <span className="mode-arrow">→</span>
             </button>
-            {savedAttempt && (
+            {savedAttempt && savedAttempt.screen !== "results" && (
               <button className="resume-button" onClick={() => resumeAttempt(savedAttempt)}>
                 <span>Resume saved attempt</span>
                 <small>
                   {savedAttempt.mode === "timed" ? "Timed simulation" : "Study run"} · question {savedAttempt.currentId}
                 </small>
               </button>
+            )}
+            {savedReports.length > 0 && (
+              <div className="saved-reports">
+                <span>Saved reports</span>
+                {savedReports.map((report) => {
+                  const score = reportScore(report);
+                  const when = new Date(report.finishedAt || report.startedAt).toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  });
+                  return (
+                    <div className="saved-report" key={report.reportId}>
+                      <button className="resume-button" type="button" onClick={() => resumeAttempt(report)}>
+                        <span>{report.mode === "timed" ? "Timed exam" : "Study run"}</span>
+                        <small>
+                          {when}
+                          {score ? ` · ${score.scaled} / 1000 · ${score.correct}/${score.total}` : ""}
+                        </small>
+                      </button>
+                      <button className="report-delete" type="button" onClick={() => deleteReport(report.reportId)}>
+                        Delete
+                      </button>
+                    </div>
+                  );
+                })}
+                <small>Reports stay in this browser until you delete them.</small>
+              </div>
             )}
             <div className="coverage-summary" aria-label="Question rotation coverage">
               <div className="coverage-summary-row">
@@ -987,8 +1191,8 @@ export default function ExamSimulator() {
           </div>
           <div className="overview-stats">
             <div><span>Exam clock</span><strong>{mode === "timed" ? "100 minutes" : "Untimed"}</strong></div>
-            <div><span>Questions</span><strong>{EXAM_QUESTION_COUNT}</strong></div>
-            <div><span>Sections</span><strong>3</strong></div>
+            <div><span>Questions</span><strong>{examQuestions.length}</strong></div>
+            <div><span>Sections</span><strong>{sectionOrder.length}</strong></div>
             <div><span>Practice pass</span><strong>700 / 1000</strong></div>
           </div>
           <p className="overview-note">
@@ -999,8 +1203,16 @@ export default function ExamSimulator() {
             <div>
               <h2>What to expect</h2>
               <ul className="check-list">
-                <li>41 independent scenarios, one seven-question long-form case study, then three final decision items</li>
-                <li>27 single-choice, 7 multiple-response, 9 code-completion, 5 other interactive, and 3 decision items</li>
+                {mode === "study" ? (
+                  <li>Every question in the bank: all independent items, then every case study, then every Yes/No sequence</li>
+                ) : (
+                  <li>41 independent scenarios, one seven-question long-form case study, then three final decision items</li>
+                )}
+                {mode === "study" ? (
+                  <li>Explanations appear as you answer. After you submit, the report opens on the questions you missed</li>
+                ) : (
+                  <li>27 single-choice, 7 multiple-response, 9 code-completion, 5 other interactive, and 3 decision items</li>
+                )}
                 <li>The selected case study contains 15 paragraphs across several tabs, so budget time for careful reading</li>
                 <li>No lab section in this calibration; Microsoft can vary live exam forms</li>
                 <li>Case-study answers lock after that section; each final Yes/No answer locks as you advance</li>
@@ -1029,7 +1241,7 @@ export default function ExamSimulator() {
       <main className="results-shell">
         <header className="results-header">
           <div className="brand-lockup"><MicrosoftMark /><span>AI-103 Practice Exam</span></div>
-          <button className="text-button light-text" onClick={() => { resetAttempt(mode); setScreen("welcome"); }}>Exit report</button>
+          <button className="text-button light-text" onClick={exitReport}>Exit report</button>
         </header>
         <section className="score-hero">
           <div className="score-copy">
@@ -1133,7 +1345,7 @@ export default function ExamSimulator() {
           </div>
           <div className="results-actions">
             <button className="secondary-button" onClick={() => window.print()}>Print report</button>
-            <button className="primary-button" onClick={() => { resetAttempt(mode); setScreen("agreement"); }}>Start a new attempt</button>
+            <button className="primary-button" onClick={() => startNew(mode)}>Start a new attempt</button>
           </div>
         </section>
       </main>
@@ -1282,7 +1494,7 @@ export default function ExamSimulator() {
                 onSetMapAnswer={setMapAnswer}
               />
               {notice && <div className="inline-notice" role="status">{notice}</div>}
-              {mode === "study" && !inDecisionSequence && answerIsComplete(currentQuestion, answers[currentId]) && (
+              {mode === "study" && answerIsComplete(currentQuestion, answers[currentId]) && (
                 <div className={`study-feedback result-detail ${answerIsCorrect(currentQuestion, answers[currentId]) ? "correct" : "incorrect"}`} role="status">
                   <div className="study-feedback-header">
                     <span className="result-number">{answerIsCorrect(currentQuestion, answers[currentId]) ? "✓" : "×"}</span>
