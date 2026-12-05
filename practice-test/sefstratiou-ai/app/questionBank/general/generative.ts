@@ -304,15 +304,19 @@ memory_tool = MemorySearchPreviewTool(
     type: "code",
     language: "json",
     skillId: "genai.rag",
-    topicTags: ["file-search", "vector-store", "prompt-agent"],
+    topicTags: ["file-search", "vector-store", "toolbox"],
     variantGroup: "file-search-vector-store-json",
 
-    stem: "Complete the tools portion of a current Foundry prompt-agent definition. Its prepared vector store has the ID vs_abc123.",
+    stem: "You are creating a version of a named Foundry toolbox so multiple agents can search the same prepared vector store, vs_abc123. Complete the request body to pin that store to the toolbox’s file search tool.",
     code: `{
+  "description": "File search over the shared product catalog",
   "tools": [
     {
       "type": "{{tool_type}}",
-      "vector_store_ids": ["{{vector_store_id}}"]
+      "file_search": {
+        "vector_store_ids": ["{{vector_store_id}}"]
+      },
+      "max_num_results": 20
     }
   ]
 }`,
@@ -329,7 +333,7 @@ memory_tool = MemorySearchPreviewTool(
       ] },
     ],
     correct: { tool_type: "file", vector_store_id: "store_id" },
-    explanation: "The file_search tool in the prompt-agent definition takes vector_store_ids directly. A vector store identifies the indexed collection available to this tool. An individual file ID or conversation ID does not identify that collection.",
+    explanation: "In a toolbox definition, tools[].file_search.vector_store_ids pins the indexed collection to the tool. A file ID identifies one file and a conversation ID identifies a conversation. A prompt agent that declares file search directly places vector_store_ids on the tool itself.",
     source: sources.fileSearch,
   },
   {

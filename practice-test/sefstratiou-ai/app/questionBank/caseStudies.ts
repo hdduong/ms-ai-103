@@ -411,7 +411,7 @@ if {{model_is_usable}}:
       ] },
     ],
     correct: { background: "transparent", output_format: "png" },
-    explanation: "On a deployment whose model supports transparency, set background to transparent and choose an alpha-capable format. PNG is the compatible option listed. JPEG cannot preserve the alpha channel.",
+    explanation: "On a deployment whose model supports transparency, set background to transparent and choose an alpha-capable format. PNG is the compatible option listed. JPEG cannot preserve the alpha channel. Azure retired the original gpt-image-1 model in October 2026.",
     source: {
       label: "Generate images with the Images API",
       url: "https://learn.microsoft.com/en-us/azure/foundry/reference/rest/images-create-image",

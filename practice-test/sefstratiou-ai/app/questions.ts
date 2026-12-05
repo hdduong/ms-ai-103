@@ -4572,7 +4572,7 @@ Content-Type: application/json
         options: [
           { id: "v3", text: "3.0", rationale: "Correct. This integration uses the v3.0 query and request-body contract." },
           { id: "v2", text: "2.0", rationale: "The v2 API does not use this v3.0 contract." },
-          { id: "date", text: "2024-09-01", rationale: "That date-style version is used by other Azure AI APIs, not Translator Text here." },
+          { id: "date", text: "2024-09-01", rationale: "2024-09-01 does not select this Translator v3.0 contract." },
         ],
       },
       {
@@ -4586,7 +4586,7 @@ Content-Type: application/json
       },
     ],
     correct: { operation: "translate", api_version: "v3", region_header: "region" },
-    explanation: "Translator v3.0 uses /translate with api-version=3.0 and its target language in the to query parameter. The multi-service key also requires Ocp-Apim-Subscription-Region. The newer 2026-06-06 API places target languages in the JSON body and requires a corresponding request change.",
+    explanation: "Translator v3.0 uses /translate with api-version=3.0 and its target language in the to query parameter. The multi-service key also requires Ocp-Apim-Subscription-Region. The 2026-06-06 API supplies each input’s target languages in the request body and returns results in a value array. Migration requires updating the request builder and the response parser.",
     source: {
       label: "Translate text with the v3.0 REST API",
       url: "https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3/translate",
