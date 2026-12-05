@@ -366,10 +366,10 @@ if {{model_is_usable}}:
     skillId: "vision.generation",
     topicTags: ["case-study", "transparent-background", "image-generation"],
     variantGroup: "adventureworks-transparent-image-json",
-    lastVerified: "2026-09-01",
+    lastVerified: "2026-12-05",
     stem: "Complete the compatible output settings for a generated product cutout with transparency.",
     code: `{
-  "model": "gpt-image-1",
+  "model": "image-deployment",
   "prompt": "Approved red touring bicycle, isolated product cutout",
   "background": "{{background}}",
   "output_format": "{{output_format}}"
@@ -387,7 +387,7 @@ if {{model_is_usable}}:
       ] },
     ],
     correct: { background: "transparent", output_format: "png" },
-    explanation: "A transparent background requires the transparent setting and a format such as PNG that can carry an alpha channel. JPEG does not preserve transparency, and text is not an image output format.",
+    explanation: "A transparent background requires the transparent setting and a format such as PNG that can carry an alpha channel. JPEG does not preserve transparency, and text is not an image output format. The model value is the name of a deployment of a currently supported GPT-image model; gpt-image-1 has been retired.",
     source: sources.imageGeneration,
   },
   {

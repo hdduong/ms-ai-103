@@ -282,19 +282,21 @@ memory_tool = MemorySearchPreviewTool(
     type: "code",
     language: "json",
     skillId: "genai.rag",
-    topicTags: ["file-search", "vector-store", "tool-resources"],
+    topicTags: ["file-search", "vector-store", "toolbox"],
     variantGroup: "file-search-vector-store-json",
-    lastVerified: "2026-09-01",
-    stem: "Complete the agent configuration so file search can retrieve from the prepared vector store.",
+    lastVerified: "2026-12-05",
+    stem: "Complete the toolbox definition so the file search tool can retrieve from the prepared vector store.",
     code: `{
+  "description": "Toolbox with the file search tool",
   "tools": [
-    { "type": "{{tool_type}}" }
-  ],
-  "tool_resources": {
-    "file_search": {
-      "vector_store_ids": ["{{vector_store_id}}"]
+    {
+      "type": "{{tool_type}}",
+      "file_search": {
+        "vector_store_ids": ["{{vector_store_id}}"]
+      },
+      "max_num_results": 20
     }
-  }
+  ]
 }`,
     blanks: [
       { id: "tool_type", label: "Tool type", options: [
@@ -309,7 +311,7 @@ memory_tool = MemorySearchPreviewTool(
       ] },
     ],
     correct: { tool_type: "file", vector_store_id: "store_id" },
-    explanation: "The agent must declare the file_search tool and attach a vector-store ID through its file-search resources. A file ID or conversation ID does not identify the indexed retrieval collection.",
+    explanation: "In the current Foundry Agent Service, a toolbox declares the file_search tool and lists the vector-store IDs it can search, and the agent references that toolbox. A file ID or conversation ID does not identify the indexed retrieval collection. The older tool_resources pattern belongs to classic agents, which are deprecated.",
     source: sources.fileSearch,
   },
   {

@@ -2532,8 +2532,9 @@ const questionDrafts: Question[] = [
       { id: "d", text: "Reader at the project scope" },
     ],
     correct: "a",
-    explanation: "Foundry Agent Consumer grants endpoint interaction without development permissions. Assigning it at the individual agent scope further limits the principal to that agent; Reader and Contributor do not provide the required data-plane interaction permission.",
+    explanation: "Foundry Agent Consumer grants endpoint interaction without development permissions. Assigning it at the individual agent scope further limits the principal to that agent. Foundry User (formerly Azure AI User) also grants permission to build agents, and Reader does not provide the required data-plane interaction permission.",
     source: sources.foundryRbac,
+    lastVerified: "2026-12-05",
   },
   {
     id: 103,
@@ -3430,7 +3431,7 @@ response = openai.responses.create(
     difficulty: "Advanced",
     type: "code",
     language: "http",
-    stem: "Fabrikam's recordings are already in Blob Storage and must be transcribed asynchronously with speaker separation. Complete the batch transcription request.",
+    stem: "Fabrikam's recordings are already in Blob Storage and must be transcribed asynchronously with speaker separation by using the latest generally available Speech to text REST API version. Complete the batch transcription request.",
     code: `POST {speech-endpoint}/speechtotext/transcriptions:submit?api-version={{api_version}}
 Ocp-Apim-Subscription-Key: {speech-key}
 Content-Type: application/json
@@ -3440,7 +3441,7 @@ Content-Type: application/json
   "locale": "en-US",
   "{{content_property}}": ["https://storage.example/calls/claim-2048.wav"],
   "properties": {
-    "{{speaker_property}}": true,
+    "{{speaker_property}}": { "enabled": true, "maxSpeakers": 4 },
     "wordLevelTimestampsEnabled": true,
     "timeToLiveHours": 48
   }
@@ -3451,8 +3452,8 @@ Content-Type: application/json
         label: "Batch API version",
         options: [
           { id: "v2025", text: "2025-10-15", rationale: "Correct. 2025-10-15 is the latest generally available Speech-to-text REST API version." },
-          { id: "v2024", text: "2024-11-15", rationale: "This version introduced the newer submit operation, but it is not the latest generally available version requested here." },
-          { id: "v3_2", text: "v3.2", rationale: "The v3.2 REST API was retired on March 31, 2026 and should not be used for a new implementation." },
+          { id: "v2024", text: "2024-11-15", rationale: "This GA version also supports the submit operation, but it isn't the latest generally available version that the requirement names." },
+          { id: "v3_2", text: "v3.2", rationale: "The v3.x versions put the version in the URL path, such as speechtotext/v3.2/transcriptions; they don't use an api-version value with the transcriptions:submit operation." },
         ],
       },
       {
@@ -3468,15 +3469,16 @@ Content-Type: application/json
         id: "speaker_property",
         label: "Speaker separation property",
         options: [
-          { id: "diarization", text: "diarizationEnabled", rationale: "Correct. Diarization identifies and separates speakers in the transcript." },
-          { id: "channels", text: "channelsEnabled", rationale: "Audio channels and speaker diarization are different concepts, and this isn't the required property." },
+          { id: "diarization", text: "diarization", rationale: "Correct. In 2025-10-15, the diarization object turns on speaker separation through enabled and can cap the speaker count with maxSpeakers." },
+          { id: "legacy_flag", text: "diarizationEnabled", rationale: "This is the older Boolean flag. The 2025-10-15 request schema configures speaker separation through the diarization object instead." },
           { id: "profanity", text: "profanityFilterMode", rationale: "Profanity filtering changes text handling, not speaker separation." },
         ],
       },
     ],
     correct: { api_version: "v2025", content_property: "content_urls", speaker_property: "diarization" },
-    explanation: "Speech batch transcription accepts stored audio through contentUrls. The 2025-10-15 submit operation creates an asynchronous job, diarizationEnabled requests speaker separation, and timeToLiveHours controls completed-job retention.",
+    explanation: "Speech to text REST API 2025-10-15 is the latest generally available version. Its transcriptions:submit operation reads stored audio from contentUrls, speaker separation is configured with the diarization object (enabled plus an optional maxSpeakers hint) rather than the older diarizationEnabled flag, and timeToLiveHours controls completed-job retention.",
     source: sources.batchSpeech,
+    lastVerified: "2026-12-05",
   },
   {
     id: 136,
@@ -4273,9 +4275,9 @@ Content-Type: application/json
         id: "api_version",
         label: "Translator Text API version",
         options: [
-          { id: "v3", text: "3.0", rationale: "Correct. Translator Text REST requests use api-version 3.0." },
+          { id: "v3", text: "3.0", rationale: "Correct. This request uses the v3.0 contract (from and to query parameters and a Text array body), which requires api-version 3.0." },
           { id: "v2", text: "2.0", rationale: "This isn't the documented version for the current request contract." },
-          { id: "date", text: "2024-09-01", rationale: "That date-style version is used by other Azure AI APIs, not Translator Text here." },
+          { id: "date", text: "2024-09-01", rationale: "Translator Text doesn't use this date-style version. Its newer 2026-06-06 GA version also changes the request body, so it wouldn't match this v3.0-format request either." },
         ],
       },
       {
@@ -4289,8 +4291,9 @@ Content-Type: application/json
       },
     ],
     correct: { operation: "translate", api_version: "v3", region_header: "region" },
-    explanation: "Translator Text uses the /translate operation with api-version 3.0. Regional and multi-service resources send Ocp-Apim-Subscription-Region along with the key.",
+    explanation: "Translator Text uses the /translate operation, and this v3.0-format request requires api-version 3.0. The newer 2026-06-06 GA version introduces a different request and response schema. Regional and multi-service resources send Ocp-Apim-Subscription-Region along with the key.",
     source: sources.translator,
+    lastVerified: "2026-12-05",
   },
   ...expandedGeneralQuestions,
   ...expandedCaseStudyQuestions,

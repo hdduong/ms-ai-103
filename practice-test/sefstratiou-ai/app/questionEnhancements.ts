@@ -387,7 +387,7 @@ export const distractorTextOverrides: Record<number, Record<string, string>> = {
   },
   102: {
     b: "Foundry User at the project scope",
-    c: "Azure AI User at the Foundry resource scope",
+    c: "Foundry User at the Foundry resource scope",
     d: "Reader at the individual agent scope",
   },
   103: {
