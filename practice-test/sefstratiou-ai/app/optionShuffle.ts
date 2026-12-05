@@ -84,6 +84,18 @@ export function createOptionOrderMap(
       continue;
     }
 
+    if (question.type === "order") {
+      const steps = shuffleWithSeed(
+        question.options.map((option) => option.id),
+        mixSeed(attemptSeed, question.id + 60_000),
+      );
+      if (steps.length > 1 && steps.every((id, i) => id === question.correct[i])) {
+        [steps[0], steps[1]] = [steps[1], steps[0]];
+      }
+      orderMap[question.id] = steps;
+      continue;
+    }
+
     if (question.type === "match") {
       orderMap[question.id] = shuffleWithSeed(
         question.choices.map((choice) => choice.id),

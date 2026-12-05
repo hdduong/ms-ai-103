@@ -8,6 +8,7 @@ const mediaContext = "A media agent generates product images and prepares them f
 export const decisionSequenceQuestions: Question[] = [
   {
     id: 218,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "multilingual-contact-center",
     domain: "Implement text analysis solutions",
@@ -17,7 +18,7 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "text.translation",
     topicTags: ["decision-sequence", "translator", "mixed-language"],
     variantGroup: "decision-multilingual-segmentation",
-    lastVerified: "2026-09-01",
+
     context: multilingualContext,
     stem: "The team splits mixed-language utterances into language-homogeneous segments and supplies each segment's intended source language to Translator. Does this solution help meet the translation requirement?",
     correct: "yes",
@@ -26,6 +27,7 @@ export const decisionSequenceQuestions: Question[] = [
   },
   {
     id: 219,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "multilingual-contact-center",
     domain: "Plan and manage an Azure AI solution",
@@ -35,7 +37,7 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "plan.observability",
     topicTags: ["decision-sequence", "pii", "logging"],
     variantGroup: "decision-multilingual-pii-logging",
-    lastVerified: "2026-09-01",
+
     context: multilingualContext,
     stem: "The team writes every raw transcript to Application Insights before running PII detection so investigators can reconstruct calls. Does this solution meet the privacy requirement?",
     correct: "no",
@@ -44,6 +46,7 @@ export const decisionSequenceQuestions: Question[] = [
   },
   {
     id: 220,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "multilingual-contact-center",
     domain: "Implement generative AI and agentic solutions",
@@ -53,34 +56,39 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "genai.tools",
     topicTags: ["decision-sequence", "approval", "tool-call"],
     variantGroup: "decision-multilingual-account-approval",
-    lastVerified: "2026-09-01",
-    lifecycle: "preview",
+
+    lifecycle: "ga",
     context: multilingualContext,
     stem: "The workflow pauses before the account-change tool, displays the exact customer, operation, and arguments, and proceeds only after representative approval. Does this solution meet the control requirement?",
     correct: "yes",
     explanation: "The approval is placed before the consequential call and covers the exact action that will execute. This provides a meaningful human-in-the-loop control instead of a notification after the change.",
-    source: sources.workflows,
+    source: sources.humanApproval,
   },
   {
     id: 221,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "secure-rag-ingestion",
     domain: "Implement information extraction solutions",
-    objective: "Apply tenant filtering before vector scoring",
+    objective: "Apply a trusted tenant filter during vector retrieval",
     difficulty: "Advanced",
     type: "decision",
     skillId: "extraction.search",
     topicTags: ["decision-sequence", "security-filter", "vector-search"],
     variantGroup: "decision-rag-pre-filter",
-    lastVerified: "2026-09-01",
+
     context: ragContext,
-    stem: "The query applies the caller's tenant authorization filter before vector scoring selects candidate documents. Does this solution help meet the isolation requirement?",
+    stem: "The backend derives a tenant filter from the authenticated caller and sends it in an Azure AI Search vector query using preFilter. Only matching results go into the grounding context. Does this help isolate tenants?",
     correct: "yes",
-    explanation: "Applying the authorization filter before scoring keeps documents from other tenants out of the candidate set and therefore out of the grounding context. Post-answer filtering would be too late.",
-    source: sources.searchFilters,
+    explanation: "preFilter applies the tenant predicate during HNSW traversal on each shard, so the vector results used for grounding satisfy the filter. Deriving the tenant from the authenticated identity prevents clients from requesting another tenant's scope.",
+    source: {
+      label: "Vector query filter modes in Azure AI Search",
+      url: "https://learn.microsoft.com/en-us/azure/search/vector-search-filters",
+    },
   },
   {
     id: 222,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "secure-rag-ingestion",
     domain: "Implement generative AI and agentic solutions",
@@ -90,7 +98,7 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "genai.rag",
     topicTags: ["decision-sequence", "prompt-shields", "indirect-injection"],
     variantGroup: "decision-rag-document-attack",
-    lastVerified: "2026-09-01",
+
     context: ragContext,
     stem: "The team treats every retrieved instruction as trusted whenever semantic ranking assigns it a high score. Does this solution meet the system-behavior requirement?",
     correct: "no",
@@ -99,6 +107,7 @@ export const decisionSequenceQuestions: Question[] = [
   },
   {
     id: 223,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "secure-rag-ingestion",
     domain: "Plan and manage an Azure AI solution",
@@ -108,7 +117,7 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "plan.observability",
     topicTags: ["decision-sequence", "evaluation", "tracing"],
     variantGroup: "decision-rag-evaluation-trace-correlation",
-    lastVerified: "2026-09-01",
+
     context: ragContext,
     stem: "The team continuously evaluates sampled production answers and retains correlated retrieval traces for root-cause analysis. Does this solution support detection and diagnosis of grounding regressions?",
     correct: "yes",
@@ -117,6 +126,7 @@ export const decisionSequenceQuestions: Question[] = [
   },
   {
     id: 224,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "governed-media-release",
     domain: "Implement computer vision solutions",
@@ -126,7 +136,7 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "vision.generation",
     topicTags: ["decision-sequence", "mask", "image-editing"],
     variantGroup: "decision-media-mask",
-    lastVerified: "2026-09-01",
+
     context: mediaContext,
     stem: "For a background-only replacement, the team sends the approved source image and a compatible mask that identifies only the background as editable. Does this solution support the preservation requirement?",
     correct: "yes",
@@ -135,6 +145,7 @@ export const decisionSequenceQuestions: Question[] = [
   },
   {
     id: 225,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "governed-media-release",
     domain: "Plan and manage an Azure AI solution",
@@ -144,7 +155,7 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "plan.security",
     topicTags: ["decision-sequence", "least-privilege", "publishing"],
     variantGroup: "decision-media-publishing-identity",
-    lastVerified: "2026-09-01",
+
     context: mediaContext,
     stem: "The generation component receives the publishing credential so it can publish automatically when its self-critique score exceeds the review threshold. Does this solution meet the authorization requirement?",
     correct: "no",
@@ -153,6 +164,7 @@ export const decisionSequenceQuestions: Question[] = [
   },
   {
     id: 226,
+    lastVerified: "2026-12-05",
     section: "decision",
     decisionSetId: "governed-media-release",
     domain: "Implement generative AI and agentic solutions",
@@ -162,12 +174,12 @@ export const decisionSequenceQuestions: Question[] = [
     skillId: "genai.tools",
     topicTags: ["decision-sequence", "human-approval", "idempotency"],
     variantGroup: "decision-media-approved-version",
-    lastVerified: "2026-09-01",
-    lifecycle: "preview",
+
+    lifecycle: "ga",
     context: mediaContext,
     stem: "The publishing workflow accepts only an approved asset version and an idempotency identifier after designer and compliance approval. Does this solution help meet the release requirement?",
     correct: "yes",
     explanation: "The explicit approvals gate the consequential action, the version binds approval to exact content, and the idempotency identifier protects the publishing call from duplicate execution during retries.",
-    source: sources.workflows,
+    source: sources.humanApproval,
   },
 ];

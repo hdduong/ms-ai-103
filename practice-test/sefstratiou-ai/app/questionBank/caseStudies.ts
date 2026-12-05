@@ -20,8 +20,8 @@ export const expandedCaseStudies: CaseStudy[] = [
         label: "Data and interaction",
         content: [
           "Approved procedures are stored in an enterprise Azure AI Search index with text chunks, vectors, effective dates, jurisdiction, utility company, and source URLs. A caller can also upload a temporary PDF that applies only to the current case and is not yet present in the enterprise index.",
-          "The application keeps the active case number and recent tool results in conversation state. Customers can optionally save durable communication preferences, such as a preference for concise written summaries, but those memories must be isolated per user and removable on request.",
-          "Transcripts can contain names, addresses, telephone numbers, account identifiers, and free-form descriptions of medical or financial circumstances. Ordinary operational traces must not receive raw personal information when redacted text is sufficient for diagnosing routing or latency.",
+          "The backend holds the active case number in isolated application session state and erases it when the case session closes. It sends only sanitized tool results to the model and excludes the case number from transcripts retained by the application and from diagnostic logs. Customers can optionally save durable communication preferences, such as a preference for concise written summaries, but those memories must be isolated per user and removable on request.",
+          "Transcripts can contain names, addresses, telephone numbers, account identifiers, and free-form descriptions of medical or financial circumstances. Ordinary operational traces may contain only sanitized transcript text and approved diagnostic metadata. Detect and redact personal information before those traces are written.",
           "Some callers switch languages inside a single utterance. Litware has observed incorrect or incomplete output when a mixed-language sentence is submitted as one Translator request. The client can segment an utterance and associate a supported source language with each segment before translation.",
         ],
       },
@@ -37,7 +37,7 @@ export const expandedCaseStudies: CaseStudy[] = [
       {
         label: "Governance and operations",
         content: [
-          "Production workloads use managed identities and narrowly scoped roles. The backend passes an end-user identity when accessing durable memory. A new conversation receives a new case context, and the service must never rely on a static memory scope shared by all customers.",
+          "Production workloads use managed identities and narrowly scoped roles. When calling the preview Foundry memory tool, the backend derives x-memory-user-id from the authenticated customer. A new conversation receives a new case context, and the service must never rely on a static memory scope shared by all customers.",
           "Preproduction evaluation uses multilingual calls, noisy audio, mixed-language utterances, rare street names, outdated procedures, missing evidence, malformed tool arguments, and rejected account changes. Thresholds cover speech accuracy, retrieval relevance, groundedness, task adherence, PII handling, and tool-input accuracy.",
           "After release, Litware samples production interactions for continuous evaluation and correlates failures with traces for speech, retrieval, model, and tool spans. Audit records retain approvals and safe identifiers, while sensitive contents are minimized. Alerts distinguish quality drift from latency, authorization, quota, and model-lifecycle problems.",
           "Release drills simulate an expired speech model, an unavailable vector store, a revoked workload role, a throttled model deployment, and a failed approval callback. Operators must identify the responsible component from safe telemetry, preserve idempotency during recovery, and verify that a fallback never turns an unapproved account change into an executed action.",
@@ -95,6 +95,7 @@ const visionDomain = "Implement computer vision solutions" as const;
 export const expandedCaseStudyQuestions: Question[] = [
   single({
     id: 204,
+    lastVerified: "2026-12-05",
     section: "litware",
     domain: litwareDomain,
     objective: "Translate mixed-language calls through segmentation",
@@ -115,6 +116,7 @@ export const expandedCaseStudyQuestions: Question[] = [
   }),
   single({
     id: 205,
+    lastVerified: "2026-12-05",
     section: "litware",
     domain: litwareDomain,
     objective: "Plan for Custom Speech expiration across transcription routes",
@@ -135,6 +137,7 @@ export const expandedCaseStudyQuestions: Question[] = [
   }),
   single({
     id: 206,
+    lastVerified: "2026-12-05",
     section: "litware",
     domain: "Implement generative AI and agentic solutions",
     objective: "Separate conversation state, durable memory, and uploaded knowledge",
@@ -142,19 +145,23 @@ export const expandedCaseStudyQuestions: Question[] = [
     skillId: "genai.agents",
     topicTags: ["case-study", "conversation", "memory", "file-search"],
     variantGroup: "litware-agent-state-selection",
-    stem: "Where should Litware retain the active case number that must disappear when the current support conversation ends?",
+    stem: "A representative can look up the active case across several turns. Only Litware's backend needs the case number, and the assistant must retain no copy of it after this session closes. Which design meets the case requirement?",
     options: [
-      "In the current conversation state",
-      "In a static durable-memory scope shared across all customers",
-      "In the enterprise procedure index as a searchable document",
-      "In every specialist agent's system instructions",
+      "Keep the number in per-session backend state, clear it at close, and omit it from model requests and logs",
+      "Store it in per-customer durable memory, then create a new conversation when the next case opens",
+      "Index it as a tenant-filtered procedure document and revoke the representative's access at close",
+      "Include it in a stored response and discard the application's response ID after the last turn",
     ],
     correct: 0,
-    explanation: "The case number is transient session context and belongs in the active conversation. Durable memory is for approved cross-session information, while retrieval indexes and system instructions are not per-conversation state stores.",
-    source: sources.memory,
+    explanation: "Litware can carry sanitized turn history in stateless Responses calls (store=False, no durable conversation). Its backend uses the case number for lookups and deletes the session value at close. Server-managed conversations and durable memory have separate retention lifecycles.",
+    source: {
+      label: "Manage conversation state in the Azure OpenAI Responses API",
+      url: "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses",
+    },
   }),
   multi({
     id: 207,
+    lastVerified: "2026-12-05",
     section: "litware",
     domain: "Plan and manage an Azure AI solution",
     objective: "Minimize sensitive transcript data while preserving diagnostics",
@@ -164,17 +171,18 @@ export const expandedCaseStudyQuestions: Question[] = [
     variantGroup: "litware-pii-observability-controls",
     stem: "Which two controls best satisfy Litware's transcript diagnostic requirements?",
     options: [
-      "Run PII detection before sending transcript text to ordinary diagnostic logs",
+      "Detect and redact PII before logging, then send only sanitized transcript text and approved metadata to diagnostics",
       "Keep correlation IDs and latency spans needed to connect the redacted interaction to its operations",
       "Copy raw transcripts into every agent span so each team has independent evidence",
       "Disable all traces because privacy and observability cannot coexist",
     ],
     correct: [0, 1],
-    explanation: "Early redaction reduces disclosure while correlation and operational spans preserve root-cause analysis. Litware does not need raw sensitive text in every span, and privacy controls do not require abandoning observability.",
+    explanation: "PII detection identifies sensitive spans. Send the redacted result to diagnostics and keep raw text out of ordinary logs and spans. Opaque correlation IDs and latency measurements still let the team link operations and investigate slow requests.",
     source: sources.pii,
   }),
   multi({
     id: 208,
+    lastVerified: "2026-12-05",
     section: "litware",
     domain: "Implement generative AI and agentic solutions",
     objective: "Use separate retrieval paths for temporary and enterprise knowledge",
@@ -195,6 +203,7 @@ export const expandedCaseStudyQuestions: Question[] = [
   }),
   {
     id: 209,
+    lastVerified: "2026-12-05",
     section: "litware",
     domain: litwareDomain,
     objective: "Avoid an expired model in a batch transcription payload",
@@ -204,15 +213,17 @@ export const expandedCaseStudyQuestions: Question[] = [
     skillId: "text.speech",
     topicTags: ["case-study", "batch-transcription", "model-lifecycle"],
     variantGroup: "litware-batch-model-payload",
-    lastVerified: "2026-09-01",
-    stem: "Complete the payload-building logic. When the custom model is expired, omitting the model property lets batch transcription use the latest base model.",
+
+    stem: "Litware submits batch transcription jobs with Speech to Text REST API 2025-10-15. Complete the payload so a usable custom model is selected while an expired one falls back to the service's default model for the locale.",
     code: `payload = {
+    "displayName": "Litware overnight quality review",
     "locale": "en-US",
     "contentUrls": recording_urls,
+    "properties": {"timeToLiveHours": 48},
 }
 
 if {{model_is_usable}}:
-    payload[{{model_property}}] = model_url`,
+    payload[{{model_property}}] = {"self": model_url}`,
     blanks: [
       { id: "model_is_usable", label: "Include only a usable custom model", options: [
         { id: "expired", text: "model_expired" },
@@ -226,11 +237,15 @@ if {{model_is_usable}}:
       ] },
     ],
     correct: { model_is_usable: "usable", model_property: "model" },
-    explanation: "A batch request that explicitly names an expired model fails. Litware can include the model property only while the custom model is usable; otherwise omitting it selects the latest base model.",
-    source: sources.customSpeechLifecycle,
+    explanation: "For this API version, model is an EntityReference with the custom model's self URL. Only include it while the model is usable. If it is expired, omit model so the service selects the current base model for en-US. The job also needs displayName, locale, an audio source, and properties.timeToLiveHours.",
+    source: {
+      label: "Submit a batch transcription (2025-10-15)",
+      url: "https://learn.microsoft.com/en-us/rest/api/speechtotext/transcriptions/submit?view=rest-speechtotext-2025-10-15",
+    },
   },
   {
     id: 210,
+    lastVerified: "2026-12-05",
     section: "litware",
     domain: "Plan and manage an Azure AI solution",
     objective: "Match contact-center failures to observability evidence",
@@ -239,7 +254,7 @@ if {{model_is_usable}}:
     skillId: "plan.observability",
     topicTags: ["case-study", "evaluation", "tracing", "lifecycle"],
     variantGroup: "litware-operational-evidence",
-    lastVerified: "2026-09-01",
+
     stem: "For each symptom, select the evidence Litware should inspect first.",
     rows: [
       { id: "groundedness", text: "Sampled production groundedness declines" },
@@ -257,6 +272,7 @@ if {{model_is_usable}}:
   },
   single({
     id: 211,
+    lastVerified: "2026-12-05",
     section: "adventureworks",
     domain: visionDomain,
     objective: "Refuse unsupported visual conclusions",
@@ -277,6 +293,7 @@ if {{model_is_usable}}:
   }),
   single({
     id: 212,
+    lastVerified: "2026-12-05",
     section: "adventureworks",
     domain: visionDomain,
     objective: "Constrain a product-background replacement",
@@ -297,6 +314,7 @@ if {{model_is_usable}}:
   }),
   single({
     id: 213,
+    lastVerified: "2026-12-05",
     section: "adventureworks",
     domain: "Implement information extraction solutions",
     objective: "Expose embedded PDF images for OCR enrichment",
@@ -317,6 +335,7 @@ if {{model_is_usable}}:
   }),
   multi({
     id: 214,
+    lastVerified: "2026-12-05",
     section: "adventureworks",
     domain: "Plan and manage an Azure AI solution",
     objective: "Separate generation from publishing authority",
@@ -337,6 +356,7 @@ if {{model_is_usable}}:
   }),
   multi({
     id: 215,
+    lastVerified: "2026-12-05",
     section: "adventureworks",
     domain: "Implement generative AI and agentic solutions",
     objective: "Layer retrieval and attack detection for untrusted media",
@@ -352,11 +372,15 @@ if {{model_is_usable}}:
       "Disable source URLs so the model cannot reveal which evidence it used",
     ],
     correct: [0, 1],
-    explanation: "Document-attack detection prevents malicious grounding content from controlling the agent, while filtered hybrid retrieval selects relevant approved evidence. Retrieved instructions remain untrusted, and source links support verification.",
-    source: sources.promptShields,
+    explanation: "Screening partner documents and excluding flagged material mitigates detected attacks. Filtered hybrid retrieval supplies relevant, approved evidence with source links. Treat all retrieved text as untrusted and enforce tool permissions independently of the detector.",
+    source: {
+      label: "Prompt Shields for document attacks",
+      url: "https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/content-filter-prompt-shields",
+    },
   }),
   {
     id: 216,
+    lastVerified: "2026-12-05",
     section: "adventureworks",
     domain: visionDomain,
     objective: "Request a transparent generated image output",
@@ -366,10 +390,10 @@ if {{model_is_usable}}:
     skillId: "vision.generation",
     topicTags: ["case-study", "transparent-background", "image-generation"],
     variantGroup: "adventureworks-transparent-image-json",
-    lastVerified: "2026-12-05",
-    stem: "Complete the compatible output settings for a generated product cutout with transparency.",
+
+    stem: "Adventure Works has an active image deployment named catalog-cutouts whose backing model supports transparent output. Complete the request for a transparent product cutout.",
     code: `{
-  "model": "image-deployment",
+  "model": "catalog-cutouts",
   "prompt": "Approved red touring bicycle, isolated product cutout",
   "background": "{{background}}",
   "output_format": "{{output_format}}"
@@ -387,11 +411,15 @@ if {{model_is_usable}}:
       ] },
     ],
     correct: { background: "transparent", output_format: "png" },
-    explanation: "A transparent background requires the transparent setting and a format such as PNG that can carry an alpha channel. JPEG does not preserve transparency, and text is not an image output format. The model value is the name of a deployment of a currently supported GPT-image model; gpt-image-1 has been retired.",
-    source: sources.imageGeneration,
+    explanation: "On a deployment whose model supports transparency, set background to transparent and choose an alpha-capable format. PNG is the compatible option listed. JPEG cannot preserve the alpha channel. Azure retired the original gpt-image-1 model in October 2026.",
+    source: {
+      label: "Generate images with the Images API",
+      url: "https://learn.microsoft.com/en-us/azure/foundry/reference/rest/images-create-image",
+    },
   },
   {
     id: 217,
+    lastVerified: "2026-12-05",
     section: "adventureworks",
     domain: "Implement information extraction solutions",
     objective: "Order multimodal ingestion for grounded retrieval",
@@ -400,7 +428,7 @@ if {{model_is_usable}}:
     skillId: "extraction.search",
     topicTags: ["case-study", "ingestion", "vectorization", "provenance"],
     variantGroup: "adventureworks-multimodal-ingestion-order",
-    lastVerified: "2026-09-01",
+
     stem: "Arrange the ingestion stages for scanned manuals used by the assistant.",
     options: [
       { id: "extract", text: "Extract document content and generate normalized images" },

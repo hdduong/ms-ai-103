@@ -900,16 +900,6 @@ export default function ExamSimulator() {
     setAnswer([...selected, id]);
   }
 
-  function moveOrder(question: Extract<Question, { type: "order" }>, index: number, delta: number) {
-    const current = Array.isArray(answers[currentId])
-      ? [...(answers[currentId] as string[])]
-      : question.options.map((option) => option.id);
-    const target = index + delta;
-    if (target < 0 || target >= current.length) return;
-    [current[index], current[target]] = [current[target], current[index]];
-    setAnswer(current);
-  }
-
   function setMapAnswer(key: string, value: string) {
     const current =
       answers[currentId] && !Array.isArray(answers[currentId]) && typeof answers[currentId] === "object"
@@ -1490,7 +1480,6 @@ export default function ExamSimulator() {
                 optionOrder={optionOrderMap[currentQuestion.id]}
                 onSetAnswer={setAnswer}
                 onToggleMulti={toggleMulti}
-                onMoveOrder={moveOrder}
                 onSetMapAnswer={setMapAnswer}
               />
               {notice && <div className="inline-notice" role="status">{notice}</div>}
@@ -1624,13 +1613,12 @@ function ExamHeader({ current, total, remaining, mode, answered }: { current: nu
   );
 }
 
-function QuestionInput({
+export function QuestionInput({
   question,
   answer,
   optionOrder,
   onSetAnswer,
   onToggleMulti,
-  onMoveOrder,
   onSetMapAnswer,
 }: {
   question: Question;
@@ -1638,7 +1626,6 @@ function QuestionInput({
   optionOrder?: OptionOrder;
   onSetAnswer: (answer: QuestionAnswer) => void;
   onToggleMulti: (id: string, limit: number) => void;
-  onMoveOrder: (question: Extract<Question, { type: "order" }>, index: number, delta: number) => void;
   onSetMapAnswer: (key: string, value: string) => void;
 }) {
   if (question.type === "code") {
@@ -1742,7 +1729,14 @@ function QuestionInput({
   }
 
   if (question.type === "order") {
-    const current = Array.isArray(answer) ? answer : question.options.map((option) => option.id);
+    const initial = Array.isArray(optionOrder) ? optionOrder : question.options.map((option) => option.id);
+    const current = Array.isArray(answer) ? answer : initial;
+    function moveStep(index: number, target: number) {
+      if (current[index] === undefined || current[target] === undefined) return;
+      const next = [...current];
+      [next[index], next[target]] = [next[target], next[index]];
+      onSetAnswer(next);
+    }
     return (
       <div className="order-answer">
         <p className="answer-instruction">Move the items until they are in the correct order, then confirm the list.</p>
@@ -1752,8 +1746,8 @@ function QuestionInput({
               <span className="order-number">{index + 1}</span>
               <span>{optionText(question, id)}</span>
               <div>
-                <button aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => onMoveOrder(question, index, -1)}>↑</button>
-                <button aria-label={`Move item ${index + 1} down`} disabled={index === current.length - 1} onClick={() => onMoveOrder(question, index, 1)}>↓</button>
+                <button aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => moveStep(index, index - 1)}>↑</button>
+                <button aria-label={`Move item ${index + 1} down`} disabled={index === current.length - 1} onClick={() => moveStep(index, index + 1)}>↓</button>
               </div>
             </li>
           ))}
