@@ -7,25 +7,30 @@ const domain = "Plan and manage an Azure AI solution" as const;
 export const planQuestions: Question[] = [
   single({
     id: 154,
+    lastVerified: "2026-12-05",
     domain,
-    objective: "Choose continuous evaluation for sampled production traffic",
+    objective: "Trigger agent evaluation when production responses complete",
     difficulty: "Advanced",
     skillId: "plan.observability",
     topicTags: ["continuous-evaluation", "production-monitoring", "sampling"],
     variantGroup: "evaluation-production-sampling",
-    stem: "An agent passed its preproduction evaluation, but the team now needs quality and safety scores for a configurable sample of real production interactions. What should the team configure?",
+    stem: "A team wants Foundry to score each eligible production agent response when it completes, up to a configured maximum number of runs per hour. Which rule should the team configure?",
     options: [
       "A larger local test dataset that is run manually after each incident",
       "Continuous evaluation for the deployed agent and its production traffic",
       "Distributed tracing with every span treated as an evaluation score",
-      "A scheduled red-team scan with production sampling disabled",
+      "A scheduled trace evaluation that selects a random sample of traces once per hour",
     ],
     correct: 1,
-    explanation: "Continuous evaluation samples deployed interactions and applies configured evaluators so quality and safety can be monitored over time. Traces provide diagnostic evidence, but a trace alone is not an evaluation score.",
-    source: sources.continuousEvaluation,
+    explanation: "Continuous evaluation runs on eligible agent response completions until the hourly limit is reached. Scheduled trace evaluation selects traces at intervals. A trace alone does not calculate quality or safety scores.",
+    source: {
+      label: "Set up continuous and scheduled evaluation",
+      url: "https://learn.microsoft.com/en-us/azure/foundry/observability/how-to/continuous-scheduled-evaluation",
+    },
   }),
   single({
     id: 155,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Grant the project identity only the role required for monitoring",
     difficulty: "Advanced",
@@ -45,13 +50,14 @@ export const planQuestions: Question[] = [
   }),
   single({
     id: 156,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Govern preview capabilities through explicit lifecycle metadata",
     difficulty: "Intermediate",
     skillId: "plan.observability",
     topicTags: ["preview", "lifecycle", "release-governance"],
     variantGroup: "preview-feature-release-gate",
-    stem: "A workflow capability is documented as preview. The application must meet a production SLA. What is the most appropriate release decision?",
+    stem: "A team wants to use a Foundry agent memory capability that is documented as preview. The application must meet a production SLA. What is the most appropriate release decision?",
     options: [
       "Treat preview and generally available features as equivalent when both appear in the portal",
       "Record the preview status, validate limitations, and require an explicit risk decision before production use",
@@ -60,11 +66,12 @@ export const planQuestions: Question[] = [
     ],
     correct: 1,
     explanation: "Preview status is a lifecycle and support constraint. It should be captured with the design, validated against requirements, and accepted explicitly rather than being inferred from portal availability or hidden by copied schemas.",
-    source: sources.workflows,
+    source: sources.memory,
     lifecycle: "preview",
   }),
   single({
     id: 157,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Select capacity from measured workload characteristics",
     difficulty: "Intermediate",
@@ -84,6 +91,7 @@ export const planQuestions: Question[] = [
   }),
   single({
     id: 158,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Complete private endpoint connectivity with private DNS",
     difficulty: "Advanced",
@@ -103,6 +111,7 @@ export const planQuestions: Question[] = [
   }),
   single({
     id: 159,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Distinguish diagnostic tracing from quality evaluation",
     difficulty: "Intermediate",
@@ -122,25 +131,30 @@ export const planQuestions: Question[] = [
   }),
   multi({
     id: 160,
+    lastVerified: "2026-12-05",
     domain,
-    objective: "Retain provenance needed to reproduce a generated asset",
+    objective: "Retain provenance for an approved generated asset",
     difficulty: "Advanced",
     skillId: "plan.observability",
     topicTags: ["provenance", "audit", "model-version"],
     variantGroup: "generated-asset-provenance",
-    stem: "Which two records are most important for reproducing and auditing an approved generated asset?",
+    stem: "An auditor must verify the exact approved asset and trace how it was generated. Which two records should the team keep?",
     options: [
-      "The exact model deployment or version and generation parameters",
-      "The source-asset identifiers, prompt, and approval decision",
+      "The resolved model version, deployment, generation parameters, and prompt used for the request",
+      "The approved output and its content hash, immutable source-asset versions, and the approval decision",
       "Only the final file size and the reviewer's display name",
       "Only the current model catalog entry, even if the asset used an older deployment",
     ],
     correct: [0, 1],
-    explanation: "Reproducible provenance connects the output to its exact model/deployment, inputs, parameters, source assets, safety results, and approval. Current catalog metadata or superficial file properties cannot reconstruct an earlier generation.",
-    source: sources.tracing,
+    explanation: "The recorded inputs and model configuration establish how the asset was made. Keeping the approved bytes and their content hash lets the auditor verify the exact output even if repeating the generation produces a different image. The approval record binds the review to that asset.",
+    source: {
+      label: "Trace data for agent runs",
+      url: "https://learn.microsoft.com/en-us/azure/foundry/observability/concepts/trace-data",
+    },
   }),
   multi({
     id: 161,
+    lastVerified: "2026-12-05",
     domain,
     objective: "Apply least privilege to state-changing agent tools",
     difficulty: "Advanced",
@@ -160,6 +174,7 @@ export const planQuestions: Question[] = [
   }),
   {
     id: 162,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Configure keyless authentication for a Foundry project client",
@@ -169,9 +184,11 @@ export const planQuestions: Question[] = [
     skillId: "plan.security",
     topicTags: ["default-azure-credential", "project-client", "keyless-auth"],
     variantGroup: "project-client-keyless-auth",
-    lastVerified: "2026-09-01",
-    stem: "Complete the client initialization so the same code can use a developer identity locally and a managed identity in Azure.",
-    code: `from azure.ai.projects import AIProjectClient
+
+    stem: "The application sets AZURE_AI_PROJECT_ENDPOINT to the project's endpoint URL. Complete the Python initialization so the client can use a signed-in developer identity locally and a managed identity in Azure.",
+    code: `import os
+
+from azure.ai.projects import AIProjectClient
 from azure.identity import {{credential_import}}
 
 credential = {{credential_class}}()
@@ -193,10 +210,14 @@ project = AIProjectClient(
     ],
     correct: { credential_import: "default_import", credential_class: "default" },
     explanation: "DefaultAzureCredential follows a credential chain that supports local developer authentication and managed identity in Azure. AzureKeyCredential would require storing and rotating a service key.",
-    source: sources.foundryAuth,
+    source: {
+      label: "Use credential chains with the Azure SDK for Python",
+      url: "https://learn.microsoft.com/en-us/azure/developer/python/sdk/authentication/credential-chains",
+    },
   },
   {
     id: 163,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Assign a Foundry project role at a narrow scope",
@@ -206,7 +227,7 @@ project = AIProjectClient(
     skillId: "plan.security",
     topicTags: ["rbac", "managed-identity", "scope"],
     variantGroup: "foundry-role-assignment-cli",
-    lastVerified: "2026-09-01",
+
     stem: "Complete the role assignment for a workload identity without granting subscription-wide control.",
     code: `az role assignment create \
   --assignee-object-id $WORKLOAD_OBJECT_ID \
@@ -231,22 +252,23 @@ project = AIProjectClient(
   },
   {
     id: 164,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
-    objective: "Constrain a strict tool schema",
+    objective: "Constrain the parameters of a strict function tool",
     difficulty: "Advanced",
     type: "code",
     language: "json",
     skillId: "plan.security",
     topicTags: ["tool-schema", "strict-validation", "least-privilege"],
     variantGroup: "strict-state-change-schema",
-    lastVerified: "2026-09-01",
-    stem: "Complete the JSON Schema so the state-changing tool accepts only the two reviewed arguments.",
+
+    stem: "This is the parameters schema of an Azure OpenAI function tool configured with strict mode. Complete the schema to allow only the two reviewed arguments. The backend separately checks the amount and authorizes the transaction.",
     code: `{
   "type": "object",
   "properties": {
     "orderId": { "type": "string" },
-    "approvedAmount": { "type": "number", "minimum": 0 }
+    "approvedAmount": { "type": "number" }
   },
   "required": ["orderId", "approvedAmount"],
   "additionalProperties": {{additional_properties}}
@@ -259,11 +281,15 @@ project = AIProjectClient(
       ] },
     ],
     correct: { additional_properties: "deny" },
-    explanation: "Setting additionalProperties to false rejects undeclared arguments. Combined with explicit required fields and constraints, this reduces the tool's accepted input surface and makes validation deterministic.",
-    source: sources.openApi,
+    explanation: "additionalProperties: false excludes undeclared arguments, and required lists the two properties that must be present. The handler must still check that approvedAmount is nonnegative and that the caller may change this order.",
+    source: {
+      label: "Use structured outputs with Azure OpenAI",
+      url: "https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/structured-outputs",
+    },
   },
   {
     id: 165,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Order the release and monitoring lifecycle",
@@ -272,7 +298,7 @@ project = AIProjectClient(
     skillId: "plan.observability",
     topicTags: ["evaluation", "release-gate", "continuous-monitoring"],
     variantGroup: "evaluation-release-lifecycle",
-    lastVerified: "2026-09-01",
+
     stem: "Arrange the activities in the most defensible order for releasing a changed agent.",
     options: [
       { id: "dataset", text: "Build or update a representative labeled evaluation dataset" },
@@ -286,6 +312,7 @@ project = AIProjectClient(
   },
   {
     id: 166,
+    lastVerified: "2026-12-05",
     section: "general",
     domain,
     objective: "Match operational questions to the correct evidence",
@@ -294,7 +321,7 @@ project = AIProjectClient(
     skillId: "plan.observability",
     topicTags: ["metrics", "traces", "evaluation", "audit"],
     variantGroup: "observability-evidence-types",
-    lastVerified: "2026-09-01",
+
     stem: "Match each operational question to the evidence that most directly answers it.",
     prompts: [
       { id: "quality", text: "Did groundedness degrade for sampled production answers?" },

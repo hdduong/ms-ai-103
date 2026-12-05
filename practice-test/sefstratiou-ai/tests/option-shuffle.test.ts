@@ -8,7 +8,7 @@ import {
 import { questions, type Question } from "../app/questions";
 
 function sourceIds(question: Question) {
-  if (question.type === "single" || question.type === "multi") {
+  if (question.type === "single" || question.type === "multi" || question.type === "order") {
     return question.options.map((option) => option.id);
   }
   if (question.type === "match") {
@@ -104,6 +104,16 @@ test("multi-select correct answers never occupy the first N displayed choices", 
         false,
         `question ${question.id} should not reveal the answer as its first ${question.selectCount} choices`,
       );
+    }
+  }
+});
+
+test("ordering questions never start solved, including when a shuffle would return the key", () => {
+  const items = questions.filter((question) => question.type === "order");
+  for (let seed = 1; seed <= 64; seed++) {
+    const displayed = createOptionOrderMap(items, seed);
+    for (const question of items) {
+      assert.notDeepEqual(displayed[question.id], question.correct, `question ${question.id}, seed ${seed}`);
     }
   }
 });
