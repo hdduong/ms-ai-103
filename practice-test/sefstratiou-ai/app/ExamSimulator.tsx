@@ -383,7 +383,10 @@ function questionTypeLabel(question: Question) {
     case "match":
       return "Match items";
     case "matrix":
-      return "Yes / No";
+      return question.columns.length === 2 &&
+        question.columns.every((column) => column.id === "yes" || column.id === "no")
+        ? "Yes / No"
+        : "One per row";
     case "decision":
       return "Yes / No · no review";
     case "code":
@@ -1781,12 +1784,15 @@ export function QuestionInput({
   }
 
   const map = answer && typeof answer === "object" && !Array.isArray(answer) ? answer as Record<string, string> : {};
+  const matrixColumns = {
+    gridTemplateColumns: `minmax(220px, 1.5fr) repeat(${question.columns.length}, minmax(132px, 1fr))`,
+  };
   return (
     <fieldset className="matrix-answer">
       <legend>Select one answer for each row.</legend>
-      <div className="matrix-head"><span>Statement</span>{question.columns.map((column) => <span key={column.id}>{column.text}</span>)}</div>
+      <div className="matrix-head" style={matrixColumns}><span>Statement</span>{question.columns.map((column) => <span key={column.id}>{column.text}</span>)}</div>
       {question.rows.map((row) => (
-        <div className="matrix-row" key={row.id}>
+        <div className="matrix-row" key={row.id} style={matrixColumns}>
           <span>{row.text}</span>
           {question.columns.map((column) => (
             <label key={column.id}>
