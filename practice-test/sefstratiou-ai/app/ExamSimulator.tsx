@@ -55,6 +55,7 @@ type SavedAttempt = {
   currentSection: SectionId;
   reviewSection: SectionId;
   answers: Record<number, QuestionAnswer>;
+  orderDrafts?: Record<number, string[]>;
   marked: number[];
   comments: Record<number, string>;
   viewed: number[];
@@ -527,6 +528,7 @@ export default function ExamSimulator() {
       currentSection,
       reviewSection,
       answers,
+      orderDrafts,
       marked,
       comments,
       viewed,
@@ -547,6 +549,7 @@ export default function ExamSimulator() {
       currentSection,
       reviewSection,
       answers,
+      orderDrafts,
       marked,
       comments,
       viewed,
@@ -625,6 +628,8 @@ export default function ExamSimulator() {
   }, [attemptState, hydrated, screen]);
 
   const finishExam = useCallback(() => {
+    // Drop the window listeners before results render. A later pointerup would clear the archived answer.
+    releaseActiveOrderDrag();
     const finishedAt = Date.now();
     const id = reportId || createReportId();
     const finished: SavedAttempt = {
@@ -661,6 +666,12 @@ export default function ExamSimulator() {
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, [deadline, finishExam, mode, screen]);
+
+  useEffect(() => {
+    return () => {
+      releaseActiveOrderDrag();
+    };
+  }, [currentId, screen]);
 
   function noteStudyVisit(question: Question) {
     setSelectionHistory((current) => {
@@ -847,7 +858,7 @@ export default function ExamSimulator() {
     setCurrentSection(saved.currentSection);
     setReviewSection(saved.reviewSection);
     setAnswers(saved.answers ?? {});
-    setOrderDrafts({});
+    setOrderDrafts(restoredOrderDrafts(saved));
     setMarked(saved.marked ?? []);
     setComments(saved.comments ?? {});
     setViewed(
@@ -1687,7 +1698,23 @@ export function orderMoveIndex(
   return to;
 }
 
+// List-content Y. Ancestor scrolling moves viewport boxes together; scrollTop covers a scrolling list.
+export function orderListY(clientY: number, listTop: number, scrollTop: number) {
+  return clientY - listTop + scrollTop;
+}
+
+export function restoredOrderDrafts(saved: { orderDrafts?: Record<number, string[]> | null }) {
+  return saved.orderDrafts ? { ...saved.orderDrafts } : {};
+}
+
 let orderDragActive = false;
+let endActiveOrderDrag: (() => void) | null = null;
+
+export function releaseActiveOrderDrag() {
+  const end = endActiveOrderDrag;
+  endActiveOrderDrag = null;
+  end?.();
+}
 
 function startOrderDrag(
   event: React.PointerEvent<HTMLElement>,
@@ -1699,17 +1726,20 @@ function startOrderDrag(
   const row = event.currentTarget.parentElement;
   if (!(row instanceof HTMLElement)) return;
   const list = row.parentElement;
-  if (!list) return;
+  if (!(list instanceof HTMLElement)) return;
 
   event.preventDefault();
   orderDragActive = true;
   const pointerId = event.pointerId;
   const originY = event.clientY;
-  // Snapshot layout boxes before translating the row. Transformed rects follow the pointer and would skew the drop index.
+  const originListTop = list.getBoundingClientRect().top;
+  const originScrollTop = list.scrollTop;
+  // Snapshot content coordinates before translating the row. Viewport boxes move when the
+  // question pane scrolls, and a transformed rect would follow the pointer.
   const layout = [...list.children].flatMap((node) => {
     if (!(node instanceof HTMLElement)) return [];
     const rect = node.getBoundingClientRect();
-    return [{ top: rect.top, height: rect.height }];
+    return [{ top: orderListY(rect.top, originListTop, originScrollTop), height: rect.height }];
   });
 
   row.classList.add("is-dragging");
@@ -1720,6 +1750,7 @@ function startOrderDrag(
   }
 
   let finished = false;
+  let lastClientY = originY;
   const clearMarkers = () => {
     row.classList.remove("is-dragging");
     row.style.transform = "";
@@ -1730,28 +1761,47 @@ function startOrderDrag(
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("scroll", onScroll, true);
   };
   const finish = (clientY: number, commit: boolean) => {
     if (finished) return;
     finished = true;
+    endActiveOrderDrag = null;
     orderDragActive = false;
-    clearMarkers();
     detach();
+    clearMarkers();
     if (!commit) return;
-    const to = orderMoveIndex(layout, index, clientY);
+    const to = orderMoveIndex(
+      layout,
+      index,
+      orderListY(clientY, list.getBoundingClientRect().top, list.scrollTop),
+    );
     if (to === null) return;
     const next = reorderOrderItem(order, index, to);
     if (next) onReorder(next);
   };
-  const onMove = (ev: PointerEvent) => {
-    if (ev.pointerId !== pointerId) return;
-    if (ev.cancelable) ev.preventDefault();
-    row.style.transform = `translateY(${ev.clientY - originY}px)`;
+  const place = (clientY: number) => {
+    lastClientY = clientY;
+    const shift =
+      clientY -
+      originY +
+      (originListTop - list.getBoundingClientRect().top) +
+      (list.scrollTop - originScrollTop);
+    row.style.transform = `translateY(${shift}px)`;
     row.style.zIndex = "2";
-    const to = orderMoveIndex(layout, index, ev.clientY);
+    const to = orderMoveIndex(
+      layout,
+      index,
+      orderListY(clientY, list.getBoundingClientRect().top, list.scrollTop),
+    );
     [...list.children].forEach((node, rowIndex) => {
       node.classList.toggle("is-drop-target", to !== null && rowIndex === to);
     });
+  };
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    if (ev.cancelable) ev.preventDefault();
+    place(ev.clientY);
   };
   const onUp = (ev: PointerEvent) => {
     if (ev.pointerId !== pointerId) return;
@@ -1762,10 +1812,15 @@ function startOrderDrag(
     if (ev.pointerId !== pointerId) return;
     finish(ev.clientY, false);
   };
+  const onScroll = () => {
+    place(lastClientY);
+  };
+  endActiveOrderDrag = () => finish(lastClientY, false);
 
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("scroll", onScroll, true);
 }
 
 export function QuestionInput({
