@@ -2,7 +2,7 @@
 
 Browser practice for the December 2026 [AI-102 to AI-103 mapped practice tests](../AI-102_to_AI-103_Mapped_Practice_Tests.pdf).
 
-Published at https://hdduong.github.io/ms-ai-103/cc-103-from-102/.
+Published at https://hdduong.github.io/ms-ai-103/cc-103/.
 
 The app contains the PDF’s 260 multiple-choice questions: seven tests plus the case studies. Stems, choices, and explanations are the printed text. Choices stay in A–D order, and the correct letter is the answer key’s correct choice. This is not a Microsoft exam and it is not affiliated with Microsoft.
 

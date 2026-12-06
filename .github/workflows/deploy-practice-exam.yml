@@ -6,6 +6,7 @@ on:
     paths:
       - "practice-test/sefstratiou-ai/**"
       - "practice-test/cc-103-from-102/**"
+      - "practice-test/redirects/**"
       - ".github/workflows/deploy-practice-exam.yml"
   workflow_dispatch:
 
@@ -68,10 +69,12 @@ jobs:
       - name: Assemble Pages artifact
         run: |
           rm -rf _site
-          mkdir -p _site/cc-103-from-102
+          mkdir -p _site/cc-103 _site/cc-103-from-102
           cp -a practice-test/sefstratiou-ai/out/. _site/
-          cp -a practice-test/cc-103-from-102/dist/. _site/cc-103-from-102/
+          cp -a practice-test/cc-103-from-102/dist/. _site/cc-103/
+          cp -a practice-test/redirects/cc-103-from-102/. _site/cc-103-from-102/
           test -f _site/index.html
+          test -f _site/cc-103/index.html
           test -f _site/cc-103-from-102/index.html
           test -f _site/.nojekyll
 
