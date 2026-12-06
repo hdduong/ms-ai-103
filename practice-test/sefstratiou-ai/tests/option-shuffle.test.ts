@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Children, createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   moveOrderItem,
   orderInsertIndex,
+  orderMoveIndex,
   QuestionInput,
   reorderOrderItem,
 } from "../app/ExamSimulator";
@@ -132,6 +134,7 @@ type MoveButtonProps = {
   className?: string;
   disabled?: boolean;
   onClick?: () => void;
+  onDragStart?: (event: unknown) => void;
   onPointerDown?: (event: unknown) => void;
 };
 
@@ -196,7 +199,10 @@ test("ordering controls reorder without recording until the list is confirmed", 
   assert.match(freshMarkup, /Confirm this order/);
   assert.doesNotMatch(freshMarkup, /Order recorded/);
   assert.match(freshMarkup, /order-handle/);
-  assert.equal(findElement(fresh, (props) => props.onPointerDown !== undefined)?.onPointerDown instanceof Function, true);
+  const handle = findElement(fresh, (props) => props.className === "order-handle");
+  assert.equal(handle?.onPointerDown instanceof Function, true);
+  const row = findElement(fresh, (props) => props.onDragStart !== undefined);
+  assert.equal(row?.onPointerDown, undefined);
   assert.deepEqual(displayedIds(freshMarkup), original);
   for (const label of ["Move item 1 up", `Move item ${initial.length} down`]) {
     const button = moveButton(fresh, label);
@@ -268,8 +274,19 @@ test("build-list drop index uses row midpoints and reorder moves one item", () =
   ];
   assert.equal(orderInsertIndex(rows, 10), 0);
   assert.equal(orderInsertIndex(rows, 40), 1);
-  assert.equal(orderInsertIndex(rows, 250), 3);
+  assert.equal(orderInsertIndex(rows, 250), rows.length);
   assert.equal(orderInsertIndex([], 10), 0);
+  const three = rows.slice(0, 3);
+  // A short drag that stays inside the source row, including one that moves upward, does not reorder.
+  assert.equal(orderMoveIndex(three, 0, 42), null);
+  assert.equal(orderMoveIndex(three, 1, 110), null);
+  // Passing the next row's midpoint moves one slot. It does not skip ahead after the source is removed.
+  assert.equal(orderMoveIndex(rows, 0, 120), 1);
+  assert.equal(orderMoveIndex(three, 0, 110), 1);
+  assert.equal(orderMoveIndex(three, 0, 180), 2);
+  assert.equal(orderMoveIndex(rows, 0, 250), 3);
+  assert.equal(orderMoveIndex(three, 2, 20), 0);
+  assert.equal(orderMoveIndex(three, 2, 40), 1);
   assert.deepEqual(reorderOrderItem(["a", "b", "c", "d"], 0, 3), ["b", "c", "d", "a"]);
   assert.deepEqual(reorderOrderItem(["a", "b", "c", "d"], 3, 0), ["d", "a", "b", "c"]);
   assert.deepEqual(reorderOrderItem(["a", "b", "c", "d"], 3, 2), ["a", "b", "d", "c"]);
@@ -277,6 +294,14 @@ test("build-list drop index uses row midpoints and reorder moves one item", () =
   assert.deepEqual(moveOrderItem(["a", "b", "c"], 0, 1), ["b", "a", "c"]);
   assert.equal(moveOrderItem(["a", "b", "c"], 0, -1), null);
   assert.equal(moveOrderItem(["a", "b", "c"], 2, 1), null);
+});
+
+test("build-list touch scrolling stays available outside the drag handle", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const rowRule = css.match(/\.order-answer li \{[^}]*\}/)?.[0] ?? "";
+  const handleRule = css.match(/\.order-handle \{[^}]*\}/)?.[0] ?? "";
+  assert.equal(rowRule.includes("touch-action"), false);
+  assert.match(handleRule, /touch-action:\s*none/);
 });
 
 test("code-completion choices are shuffled independently for every blank", () => {

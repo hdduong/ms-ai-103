@@ -1670,22 +1670,34 @@ export function orderInsertIndex(
     const row = rows[index];
     if (row && clientY < row.top + row.height / 2) return index;
   }
-  return Math.max(0, rows.length - 1);
+  // Below every midpoint the pointer is after the last row, not on it.
+  return rows.length;
+}
+
+export function orderMoveIndex(
+  rows: readonly { top: number; height: number }[],
+  from: number,
+  clientY: number,
+) {
+  if (from < 0 || from >= rows.length) return null;
+  let to = orderInsertIndex(rows, clientY);
+  // The boundary still counts the source row. Removing that row shifts every later slot up by one.
+  if (to > from) to -= 1;
+  if (to === from) return null;
+  return to;
 }
 
 let orderDragActive = false;
 
 function startOrderDrag(
-  event: React.PointerEvent<HTMLLIElement>,
+  event: React.PointerEvent<HTMLElement>,
   index: number,
   order: readonly string[],
   onReorder: (next: string[]) => void,
 ) {
   if (orderDragActive || !event.isPrimary || event.button !== 0) return;
-  const origin = event.target instanceof Element ? event.target : null;
-  if (origin?.closest("button")) return;
-
-  const row = event.currentTarget;
+  const row = event.currentTarget.parentElement;
+  if (!(row instanceof HTMLElement)) return;
   const list = row.parentElement;
   if (!list) return;
 
@@ -1726,7 +1738,9 @@ function startOrderDrag(
     clearMarkers();
     detach();
     if (!commit) return;
-    const next = reorderOrderItem(order, index, orderInsertIndex(layout, clientY));
+    const to = orderMoveIndex(layout, index, clientY);
+    if (to === null) return;
+    const next = reorderOrderItem(order, index, to);
     if (next) onReorder(next);
   };
   const onMove = (ev: PointerEvent) => {
@@ -1734,9 +1748,9 @@ function startOrderDrag(
     if (ev.cancelable) ev.preventDefault();
     row.style.transform = `translateY(${ev.clientY - originY}px)`;
     row.style.zIndex = "2";
-    const to = orderInsertIndex(layout, ev.clientY);
+    const to = orderMoveIndex(layout, index, ev.clientY);
     [...list.children].forEach((node, rowIndex) => {
-      node.classList.toggle("is-drop-target", rowIndex === to && rowIndex !== index);
+      node.classList.toggle("is-drop-target", to !== null && rowIndex === to);
     });
   };
   const onUp = (ev: PointerEvent) => {
@@ -1885,15 +1899,19 @@ export function QuestionInput({
     return (
       <div className="order-answer">
         <p className="answer-instruction">Move the items until they are in the correct order, then confirm the list.</p>
-        <ol aria-label="Reorder the items. Drag a row or use the arrow buttons, then confirm the list.">
+        <ol aria-label="Reorder the items. Drag a handle or use the arrow buttons, then confirm the list.">
           {current.map((id, index) => (
             <li
               key={id}
               draggable={false}
               onDragStart={(event) => event.preventDefault()}
-              onPointerDown={(event) => startOrderDrag(event, index, current, commitOrder)}
             >
-              <span className="order-handle" title="Drag to reorder" aria-hidden="true" />
+              <span
+                className="order-handle"
+                title="Drag to reorder"
+                aria-hidden="true"
+                onPointerDown={(event) => startOrderDrag(event, index, current, commitOrder)}
+              />
               <span className="order-number">{index + 1}</span>
               <span>{optionText(question, id)}</span>
               <div>

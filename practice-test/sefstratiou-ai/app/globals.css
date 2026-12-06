@@ -958,14 +958,12 @@ textarea:focus-visible {
   align-items: center;
   background: #fff;
   border: 1px solid #ccd3dc;
-  cursor: grab;
   display: grid;
   gap: 12px;
   grid-template-columns: 14px 36px minmax(0, 1fr) auto;
   margin-bottom: 8px;
   min-height: 62px;
   padding: 10px 12px;
-  touch-action: none;
   user-select: none;
 }
 
@@ -978,6 +976,7 @@ textarea:focus-visible {
   display: block;
   height: 22px;
   justify-self: center;
+  touch-action: none;
   width: 12px;
 }
 
