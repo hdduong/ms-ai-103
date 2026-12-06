@@ -55,6 +55,7 @@ type SavedAttempt = {
   currentSection: SectionId;
   reviewSection: SectionId;
   answers: Record<number, QuestionAnswer>;
+  orderDrafts?: Record<number, string[]>;
   marked: number[];
   comments: Record<number, string>;
   viewed: number[];
@@ -421,6 +422,7 @@ export default function ExamSimulator() {
   const [currentSection, setCurrentSection] = useState<SectionId>("general");
   const [reviewSection, setReviewSection] = useState<SectionId>("general");
   const [answers, setAnswers] = useState<Record<number, QuestionAnswer>>({});
+  const [orderDrafts, setOrderDrafts] = useState<Record<number, string[]>>({});
   const [marked, setMarked] = useState<number[]>([]);
   const [comments, setComments] = useState<Record<number, string>>({});
   const [viewed, setViewed] = useState<number[]>([]);
@@ -526,6 +528,7 @@ export default function ExamSimulator() {
       currentSection,
       reviewSection,
       answers,
+      orderDrafts,
       marked,
       comments,
       viewed,
@@ -546,6 +549,7 @@ export default function ExamSimulator() {
       currentSection,
       reviewSection,
       answers,
+      orderDrafts,
       marked,
       comments,
       viewed,
@@ -624,6 +628,8 @@ export default function ExamSimulator() {
   }, [attemptState, hydrated, screen]);
 
   const finishExam = useCallback(() => {
+    // Drop the window listeners before results render. A later pointerup would clear the archived answer.
+    releaseActiveOrderDrag();
     const finishedAt = Date.now();
     const id = reportId || createReportId();
     const finished: SavedAttempt = {
@@ -660,6 +666,12 @@ export default function ExamSimulator() {
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, [deadline, finishExam, mode, screen]);
+
+  useEffect(() => {
+    return () => {
+      releaseActiveOrderDrag();
+    };
+  }, [currentId, screen]);
 
   function noteStudyVisit(question: Question) {
     setSelectionHistory((current) => {
@@ -768,6 +780,7 @@ export default function ExamSimulator() {
     setCurrentSection(nextSelection.sectionOrder[0]);
     setReviewSection(nextSelection.sectionOrder[0]);
     setAnswers({});
+    setOrderDrafts({});
     setMarked([]);
     setComments({});
     setViewed([]);
@@ -845,6 +858,7 @@ export default function ExamSimulator() {
     setCurrentSection(saved.currentSection);
     setReviewSection(saved.reviewSection);
     setAnswers(saved.answers ?? {});
+    setOrderDrafts(restoredOrderDrafts(saved));
     setMarked(saved.marked ?? []);
     setComments(saved.comments ?? {});
     setViewed(
@@ -883,9 +897,29 @@ export default function ExamSimulator() {
     }
   }
 
-  function setAnswer(answer: QuestionAnswer) {
-    setAnswers((previous) => ({ ...previous, [currentId]: answer }));
+  function setAnswer(answer: QuestionAnswer | null) {
+    setAnswers((previous) => {
+      if (answer == null) {
+        if (!(currentId in previous)) return previous;
+        const next = { ...previous };
+        delete next[currentId];
+        return next;
+      }
+      return { ...previous, [currentId]: answer };
+    });
+    if (answer != null) {
+      setOrderDrafts((previous) => {
+        if (!(currentId in previous)) return previous;
+        const next = { ...previous };
+        delete next[currentId];
+        return next;
+      });
+    }
     setNotice("");
+  }
+
+  function reorderDraft(order: string[]) {
+    setOrderDrafts((previous) => ({ ...previous, [currentId]: order }));
   }
 
   function toggleMulti(id: string, limit: number) {
@@ -1480,8 +1514,10 @@ export default function ExamSimulator() {
               <QuestionInput
                 question={currentQuestion}
                 answer={answers[currentId]}
+                draftOrder={orderDrafts[currentId]}
                 optionOrder={optionOrderMap[currentQuestion.id]}
                 onSetAnswer={setAnswer}
+                onReorder={reorderDraft}
                 onToggleMulti={toggleMulti}
                 onSetMapAnswer={setMapAnswer}
               />
@@ -1616,18 +1652,193 @@ function ExamHeader({ current, total, remaining, mode, answered }: { current: nu
   );
 }
 
+export function moveOrderItem(order: readonly string[], index: number, direction: -1 | 1) {
+  const target = index + direction;
+  if (index < 0 || target < 0 || index >= order.length || target >= order.length) return null;
+  const next = [...order];
+  const current = next[index];
+  const neighbor = next[target];
+  if (current === undefined || neighbor === undefined) return null;
+  next[index] = neighbor;
+  next[target] = current;
+  return next;
+}
+
+export function reorderOrderItem(order: readonly string[], from: number, to: number) {
+  if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) return null;
+  const next = [...order];
+  const [item] = next.splice(from, 1);
+  if (item === undefined) return null;
+  next.splice(to, 0, item);
+  return next;
+}
+
+export function orderInsertIndex(
+  rows: readonly { top: number; height: number }[],
+  clientY: number,
+) {
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    if (row && clientY < row.top + row.height / 2) return index;
+  }
+  // Below every midpoint the pointer is after the last row, not on it.
+  return rows.length;
+}
+
+export function orderMoveIndex(
+  rows: readonly { top: number; height: number }[],
+  from: number,
+  clientY: number,
+) {
+  if (from < 0 || from >= rows.length) return null;
+  let to = orderInsertIndex(rows, clientY);
+  // The boundary still counts the source row. Removing that row shifts every later slot up by one.
+  if (to > from) to -= 1;
+  if (to === from) return null;
+  return to;
+}
+
+// List-content Y. Ancestor scrolling moves viewport boxes together; scrollTop covers a scrolling list.
+export function orderListY(clientY: number, listTop: number, scrollTop: number) {
+  return clientY - listTop + scrollTop;
+}
+
+export function restoredOrderDrafts(saved: { orderDrafts?: Record<number, string[]> | null }) {
+  return saved.orderDrafts ? { ...saved.orderDrafts } : {};
+}
+
+let orderDragActive = false;
+let endActiveOrderDrag: (() => void) | null = null;
+
+export function releaseActiveOrderDrag() {
+  const end = endActiveOrderDrag;
+  endActiveOrderDrag = null;
+  end?.();
+}
+
+function startOrderDrag(
+  event: React.PointerEvent<HTMLElement>,
+  index: number,
+  order: readonly string[],
+  onReorder: (next: string[]) => void,
+) {
+  if (orderDragActive || !event.isPrimary || event.button !== 0) return;
+  const row = event.currentTarget.parentElement;
+  if (!(row instanceof HTMLElement)) return;
+  const list = row.parentElement;
+  if (!(list instanceof HTMLElement)) return;
+
+  event.preventDefault();
+  orderDragActive = true;
+  const pointerId = event.pointerId;
+  const originY = event.clientY;
+  const originListTop = list.getBoundingClientRect().top;
+  const originScrollTop = list.scrollTop;
+  // Snapshot content coordinates before translating the row. Viewport boxes move when the
+  // question pane scrolls, and a transformed rect would follow the pointer.
+  const layout = [...list.children].flatMap((node) => {
+    if (!(node instanceof HTMLElement)) return [];
+    const rect = node.getBoundingClientRect();
+    return [{ top: orderListY(rect.top, originListTop, originScrollTop), height: rect.height }];
+  });
+
+  row.classList.add("is-dragging");
+  try {
+    row.setPointerCapture(pointerId);
+  } catch {
+    // Pointer capture is unavailable for some synthetic events. Window listeners still finish the drag.
+  }
+
+  let finished = false;
+  let lastClientY = originY;
+  const clearMarkers = () => {
+    row.classList.remove("is-dragging");
+    row.style.transform = "";
+    row.style.zIndex = "";
+    for (const node of list.children) node.classList.remove("is-drop-target");
+  };
+  const detach = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+    window.removeEventListener("scroll", onScroll, true);
+  };
+  const finish = (clientY: number, commit: boolean) => {
+    if (finished) return;
+    finished = true;
+    endActiveOrderDrag = null;
+    orderDragActive = false;
+    detach();
+    clearMarkers();
+    if (!commit) return;
+    const to = orderMoveIndex(
+      layout,
+      index,
+      orderListY(clientY, list.getBoundingClientRect().top, list.scrollTop),
+    );
+    if (to === null) return;
+    const next = reorderOrderItem(order, index, to);
+    if (next) onReorder(next);
+  };
+  const place = (clientY: number) => {
+    lastClientY = clientY;
+    const shift =
+      clientY -
+      originY +
+      (originListTop - list.getBoundingClientRect().top) +
+      (list.scrollTop - originScrollTop);
+    row.style.transform = `translateY(${shift}px)`;
+    row.style.zIndex = "2";
+    const to = orderMoveIndex(
+      layout,
+      index,
+      orderListY(clientY, list.getBoundingClientRect().top, list.scrollTop),
+    );
+    [...list.children].forEach((node, rowIndex) => {
+      node.classList.toggle("is-drop-target", to !== null && rowIndex === to);
+    });
+  };
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    if (ev.cancelable) ev.preventDefault();
+    place(ev.clientY);
+  };
+  const onUp = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    // A click on the lower half of a row is still inside that row. Only a real drag should reorder.
+    finish(ev.clientY, Math.abs(ev.clientY - originY) >= 8);
+  };
+  const onCancel = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    finish(ev.clientY, false);
+  };
+  const onScroll = () => {
+    place(lastClientY);
+  };
+  endActiveOrderDrag = () => finish(lastClientY, false);
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+  window.addEventListener("scroll", onScroll, true);
+}
+
 export function QuestionInput({
   question,
   answer,
+  draftOrder,
   optionOrder,
   onSetAnswer,
+  onReorder,
   onToggleMulti,
   onSetMapAnswer,
 }: {
   question: Question;
   answer?: QuestionAnswer;
+  draftOrder?: string[];
   optionOrder?: OptionOrder;
-  onSetAnswer: (answer: QuestionAnswer) => void;
+  onSetAnswer: (answer: QuestionAnswer | null) => void;
+  onReorder: (order: string[]) => void;
   onToggleMulti: (id: string, limit: number) => void;
   onSetMapAnswer: (key: string, value: string) => void;
 }) {
@@ -1733,30 +1944,40 @@ export function QuestionInput({
 
   if (question.type === "order") {
     const initial = Array.isArray(optionOrder) ? optionOrder : question.options.map((option) => option.id);
-    const current = Array.isArray(answer) ? answer : initial;
-    function moveStep(index: number, target: number) {
-      if (current[index] === undefined || current[target] === undefined) return;
-      const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
-      onSetAnswer(next);
+    const current = draftOrder ?? (Array.isArray(answer) ? answer : initial);
+    const recorded = Array.isArray(answer) && draftOrder === undefined;
+    function commitOrder(next: string[] | null) {
+      if (!next) return;
+      onReorder(next);
+      if (Array.isArray(answer)) onSetAnswer(null);
     }
     return (
       <div className="order-answer">
         <p className="answer-instruction">Move the items until they are in the correct order, then confirm the list.</p>
-        <ol>
+        <ol aria-label="Reorder the items. Drag a handle or use the arrow buttons, then confirm the list.">
           {current.map((id, index) => (
-            <li key={id}>
+            <li
+              key={id}
+              draggable={false}
+              onDragStart={(event) => event.preventDefault()}
+            >
+              <span
+                className="order-handle"
+                title="Drag to reorder"
+                aria-hidden="true"
+                onPointerDown={(event) => startOrderDrag(event, index, current, commitOrder)}
+              />
               <span className="order-number">{index + 1}</span>
               <span>{optionText(question, id)}</span>
               <div>
-                <button aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => moveStep(index, index - 1)}>↑</button>
-                <button aria-label={`Move item ${index + 1} down`} disabled={index === current.length - 1} onClick={() => moveStep(index, index + 1)}>↓</button>
+                <button type="button" aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => commitOrder(moveOrderItem(current, index, -1))}>↑</button>
+                <button type="button" aria-label={`Move item ${index + 1} down`} disabled={index === current.length - 1} onClick={() => commitOrder(moveOrderItem(current, index, 1))}>↓</button>
               </div>
             </li>
           ))}
         </ol>
-        {!Array.isArray(answer) && <button className="confirm-order" onClick={() => onSetAnswer(current)}>Confirm this order</button>}
-        {Array.isArray(answer) && <span className="order-confirmed">✓ Order recorded</span>}
+        {!recorded && <button type="button" className="confirm-order" onClick={() => onSetAnswer([...current])}>Confirm this order</button>}
+        {recorded && <span className="order-confirmed" role="status">✓ Order recorded</span>}
       </div>
     );
   }
