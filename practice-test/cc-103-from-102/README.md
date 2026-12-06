@@ -16,6 +16,6 @@ npm run dev
 
 Open http://localhost:5174/. On Windows you can double-click `Start Exam.cmd`.
 
-Study run shows the explanation after you answer. Check at the end hides the key until you finish. A finished report stays in this browser until you delete it. Exit report does not delete it. Starting a new attempt replaces only the unfinished run.
+Study run shows the explanation after you answer. Check at the end hides the key until you finish. A finished report stays in this browser until you delete it, and it keeps the score and question text from the moment it was submitted. Exit report does not delete it. Starting a new attempt replaces only the unfinished run. A stale browser tab does not replace a newer attempt or a score that was already submitted. If the browser blocks site data, the app explains that instead of staying blank.
 
 `npm run extract` rebuilds `src/bank.json` from the PDF with `scripts/extract_bank.py`. It joins wrapped lines and does not rewrite wording.

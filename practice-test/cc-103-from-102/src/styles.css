@@ -376,6 +376,26 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   padding: 22px;
 }
 
+.storage-alert {
+  background: var(--red-soft);
+  border-bottom: 1px solid var(--red);
+  margin: 0;
+  padding: 10px 28px;
+}
+
+.storage-alert.notice {
+  background: #fff4df;
+  border-bottom-color: var(--orange);
+}
+
+.start-card .storage-alert {
+  border: 1px solid var(--red);
+  margin: 0 0 12px;
+  padding: 10px 12px;
+}
+
+.start-card .storage-alert.notice { border-color: var(--orange); }
+
 .dialog h2 { margin: 0 0 8px; }
 .dialog .secondary-button { border-color: var(--line); color: var(--navy); }
 

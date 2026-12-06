@@ -10,7 +10,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test tests/bank.test.mjs",
+    "test": "node --experimental-strip-types --test tests/bank.test.mjs tests/attempt-store.test.mjs tests/exam-keys.test.mjs tests/set-summary.test.mjs tests/extract-bank.test.mjs",
     "extract": "python scripts/extract_bank.py"
   },
   "dependencies": {

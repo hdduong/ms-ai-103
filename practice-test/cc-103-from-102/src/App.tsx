@@ -1,57 +1,39 @@
 import { useEffect, useMemo, useState } from "react";
 
+import {
+  STORAGE_UNAVAILABLE,
+  bankRevision,
+  displayScore,
+  finalizeAttempt,
+  loadPracticeState,
+  removeStoredReport,
+  reviewQuestions,
+  saveInProgress,
+} from "./attemptStore";
+import { examKeyAction } from "./examKeys";
 import { questionById, questions, questionsForSet, setLabel, sets } from "./questions";
-import type { Attempt, ChoiceId, Mode, ReportArchive, ReviewFilter, Screen } from "./types";
+import { regularSetCount } from "./setSummary";
+import type { Attempt, ChoiceId, Mode, ReviewFilter, Screen } from "./types";
 
-const ATTEMPT_KEY = "cc103-from-102-attempt-v1";
-const ARCHIVE_KEY = "cc103-from-102-reports-v1";
 const CHOICE_IDS: ChoiceId[] = ["A", "B", "C", "D"];
+const OTHER_ATTEMPT_NOTICE = "Another attempt is active in this browser. This tab will not replace it.";
+const STALE_REVISION_NOTICE = "A newer copy of this attempt is open in another tab. This tab did not change it.";
 
-function readJson<T>(key: string): T | null {
-  const raw = localStorage.getItem(key);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
-  }
-}
-
-function attemptCanRestore(attempt: Attempt | null): attempt is Attempt {
-  if (!attempt || attempt.version !== 1 || attempt.questionIds.length === 0) return false;
-  const ids = new Set(attempt.questionIds);
-  if (ids.size !== attempt.questionIds.length) return false;
-  return attempt.questionIds.every((id) => questionById.has(id));
-}
-
-function readAttempt() {
-  const attempt = readJson<Attempt>(ATTEMPT_KEY);
-  return attemptCanRestore(attempt) ? attempt : null;
-}
-
-function readReports() {
-  const archive = readJson<ReportArchive>(ARCHIVE_KEY);
-  if (!archive || archive.version !== 1 || !Array.isArray(archive.reports)) return [];
-  return archive.reports.filter(attemptCanRestore);
-}
-
-function writeReports(reports: Attempt[]) {
-  const archive: ReportArchive = { version: 1, reports };
-  localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive));
-}
-
-function scoreAttempt(attempt: Attempt) {
-  let correct = 0;
-  for (const id of attempt.questionIds) {
-    const question = questionById.get(id);
-    if (question && attempt.answers[id] === question.correct) correct += 1;
-  }
-  const total = attempt.questionIds.length;
-  return {
-    correct,
-    total,
-    percent: total === 0 ? 0 : Math.round((correct / total) * 100),
-  };
+function StatusNotes({ storageError, notice }: { storageError: string | null; notice: string | null }) {
+  return (
+    <>
+      {storageError && (
+        <p className="storage-alert" role="alert">
+          {storageError}
+        </p>
+      )}
+      {notice && (
+        <p className="storage-alert notice" role="status">
+          {notice}
+        </p>
+      )}
+    </>
+  );
 }
 
 function formatWhen(timestamp: number) {
@@ -90,27 +72,24 @@ export function App() {
   const [selectedSet, setSelectedSet] = useState("all");
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("wrong");
   const [finishPrompt, setFinishPrompt] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    const stored = readAttempt();
-    if (stored?.screen === "results") {
-      const finished = stored.finishedAt ? stored : { ...stored, finishedAt: Date.now() };
-      writeReports([finished, ...readReports().filter((report) => report.reportId !== finished.reportId)]);
-      localStorage.removeItem(ATTEMPT_KEY);
+    try {
+      const loaded = loadPracticeState(localStorage, questions);
+      setStorageError(loaded.storageError);
+      setSavedAttempt(loaded.attempt);
+      setReports(loaded.reports);
+    } catch {
+      setStorageError(STORAGE_UNAVAILABLE);
       setSavedAttempt(null);
-    } else {
-      setSavedAttempt(stored && stored.screen === "exam" ? stored : null);
+      setReports([]);
+    } finally {
+      setHydrated(true);
     }
-    setReports(readReports());
-    setHydrated(true);
   }, []);
-
-  useEffect(() => {
-    if (!hydrated || screen !== "exam" || !attempt) return;
-    localStorage.setItem(ATTEMPT_KEY, JSON.stringify({ ...attempt, screen: "exam" }));
-    setSavedAttempt({ ...attempt, screen: "exam" });
-  }, [attempt, hydrated, screen]);
 
   useEffect(() => {
     if (screen !== "exam") return;
@@ -124,11 +103,23 @@ export function App() {
   );
   const current = attempt ? activeQuestions[attempt.index] : undefined;
 
+  function persist(next: Attempt, replace = false) {
+    const result = saveInProgress(localStorage, next, { replace });
+    if (result.storageError) setStorageError(result.storageError);
+    else if (result.saved) setStorageError(null);
+    if (result.blocked === "other-attempt") setNotice(OTHER_ATTEMPT_NOTICE);
+    else if (result.blocked === "stale-revision") setNotice(STALE_REVISION_NOTICE);
+    else setNotice(null);
+    setAttempt(result.saved ? result.attempt : next);
+    if (result.saved) setSavedAttempt(result.attempt);
+  }
+
   function begin(mode: Mode) {
     const selected = questionsForSet(selectedSet);
     const next: Attempt = {
       version: 1,
       reportId: crypto.randomUUID(),
+      revision: 0,
       mode,
       setId: selectedSet,
       questionIds: selected.map((question) => question.id),
@@ -138,23 +129,26 @@ export function App() {
       screen: "exam",
       startedAt: Date.now(),
     };
-    setAttempt(next);
     setScreen("exam");
     setFinishPrompt(false);
     setReviewFilter(mode === "study" ? "all" : "wrong");
     setNow(Date.now());
+    persist(next, true);
   }
 
   function resume(next: Attempt) {
     setAttempt(next);
     setScreen(next.screen === "results" ? "results" : "exam");
     setReviewFilter("wrong");
+    setFinishPrompt(false);
+    setNotice(null);
     setNow(Date.now());
   }
 
   function choose(choiceId: ChoiceId) {
     if (!attempt || !current || attempt.screen === "results") return;
-    setAttempt({
+    if (attempt.answers[current.id] === choiceId) return;
+    persist({
       ...attempt,
       answers: { ...attempt.answers, [current.id]: choiceId },
     });
@@ -162,7 +156,9 @@ export function App() {
 
   function goTo(index: number) {
     if (!attempt) return;
-    setAttempt({ ...attempt, index: Math.min(Math.max(index, 0), attempt.questionIds.length - 1) });
+    const nextIndex = Math.min(Math.max(index, 0), attempt.questionIds.length - 1);
+    if (nextIndex === attempt.index) return;
+    persist({ ...attempt, index: nextIndex });
   }
 
   function toggleMarked() {
@@ -170,7 +166,7 @@ export function App() {
     const marked = attempt.marked.includes(current.id)
       ? attempt.marked.filter((id) => id !== current.id)
       : [...attempt.marked, current.id];
-    setAttempt({ ...attempt, marked });
+    persist({ ...attempt, marked });
   }
 
   function requestFinish() {
@@ -180,23 +176,38 @@ export function App() {
 
   function finish() {
     if (!attempt) return;
-    const finished: Attempt = { ...attempt, screen: "results", finishedAt: Date.now() };
-    writeReports([finished, ...readReports().filter((report) => report.reportId !== finished.reportId)]);
-    localStorage.removeItem(ATTEMPT_KEY);
+    const result = finalizeAttempt(localStorage, attempt, questions, bankRevision(questions));
+    if (result.storageError) setStorageError(result.storageError);
+    if (result.blocked || !result.report) {
+      setFinishPrompt(false);
+      if (result.blocked) {
+        const loaded = loadPracticeState(localStorage, questions);
+        setNotice(STALE_REVISION_NOTICE);
+        setReports(loaded.reports);
+        setSavedAttempt(loaded.attempt);
+        setAttempt(null);
+        setScreen("welcome");
+      }
+      return;
+    }
+    const loaded = loadPracticeState(localStorage, questions);
+    setStorageError(result.storageError ?? loaded.storageError);
+    setNotice(null);
     setFinishPrompt(false);
     setReviewFilter("wrong");
-    setReports(readReports());
-    setSavedAttempt(readAttempt());
-    setAttempt(finished);
+    setReports(result.reports);
+    setSavedAttempt(loaded.attempt);
+    setAttempt(result.report);
     setScreen("results");
   }
 
   function deleteReport(reportId: string) {
-    writeReports(readReports().filter((report) => report.reportId !== reportId));
-    const stored = readAttempt();
-    if (stored?.reportId === reportId) localStorage.removeItem(ATTEMPT_KEY);
-    setReports(readReports());
-    setSavedAttempt(readAttempt());
+    const result = removeStoredReport(localStorage, reportId);
+    if (result.storageError) setStorageError(result.storageError);
+    const loaded = loadPracticeState(localStorage, questions);
+    setReports(result.storageError ? loaded.reports : result.reports);
+    setSavedAttempt(loaded.attempt);
+    if (loaded.storageError) setStorageError(loaded.storageError);
     if (attempt?.reportId === reportId) {
       setAttempt(null);
       setScreen("welcome");
@@ -204,35 +215,38 @@ export function App() {
   }
 
   function exitReport() {
+    const loaded = loadPracticeState(localStorage, questions);
     setAttempt(null);
     setScreen("welcome");
-    setReports(readReports());
-    setSavedAttempt(readAttempt());
+    setReports(loaded.reports);
+    setSavedAttempt(loaded.attempt);
+    setFinishPrompt(false);
+    setNotice(null);
+    if (loaded.storageError) setStorageError(loaded.storageError);
   }
 
   useEffect(() => {
-    if (screen !== "exam" || !attempt || !current) return;
+    if (screen !== "exam" || !attempt || !current || finishPrompt) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
-      if (event.key === "ArrowRight") {
+      const action = examKeyAction(event, { finishPrompt });
+      if (!action) return;
+      if (action.type === "next") {
         event.preventDefault();
         goTo(attempt.index + 1);
-      } else if (event.key === "ArrowLeft") {
+      } else if (action.type === "previous") {
         event.preventDefault();
         goTo(attempt.index - 1);
-      } else if (event.key.toLowerCase() === "m" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      } else if (action.type === "mark") {
         toggleMarked();
-      } else {
-        const letter = { a: "A", b: "B", c: "C", d: "D", "1": "A", "2": "B", "3": "C", "4": "D" }[
-          event.key.toLowerCase()
-        ] as ChoiceId | undefined;
-        if (letter && attempt.screen !== "results") choose(letter);
+      } else if (attempt.screen !== "results") {
+        choose(action.choiceId);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [attempt, current, screen]);
+  }, [attempt, current, screen, finishPrompt]);
 
   if (!hydrated) {
     return <main className="entry-shell" />;
@@ -258,12 +272,13 @@ export function App() {
             </p>
             <div className="blueprint-strip" aria-label="Practice set summary">
               <div><strong>{questions.length}</strong><span>questions</span></div>
-              <div><strong>{sets.length - 1}</strong><span>tests</span></div>
+              <div><strong>{regularSetCount(sets)}</strong><span>tests</span></div>
               <div><strong>{sets.find((set) => set.id === "case-studies")?.count ?? 0}</strong><span>case studies</span></div>
               <div><strong>1</strong><span>answer each</span></div>
             </div>
           </div>
           <div className="start-card">
+            <StatusNotes storageError={storageError} notice={notice} />
             <div className="practice-badge">Local mapped set</div>
             <h2>Choose a set</h2>
             <div className="set-list" role="radiogroup" aria-label="Practice set">
@@ -316,7 +331,7 @@ export function App() {
               <div className="saved-reports">
                 <span>Saved reports</span>
                 {reports.map((report) => {
-                  const score = scoreAttempt(report);
+                  const score = displayScore(report, questions);
                   return (
                     <div className="saved-report" key={report.reportId}>
                       <button className="resume-button" type="button" onClick={() => resume(report)}>
@@ -342,17 +357,16 @@ export function App() {
   }
 
   if (screen === "results") {
-    const score = scoreAttempt(attempt);
+    const score = displayScore(attempt, questions);
+    const reviewed = reviewQuestions(attempt, questionById);
     const domainScores = new Map<string, { correct: number; total: number }>();
-    for (const id of attempt.questionIds) {
-      const question = questionById.get(id);
-      if (!question) continue;
+    for (const question of reviewed) {
       const row = domainScores.get(question.domain) ?? { correct: 0, total: 0 };
       row.total += 1;
-      if (attempt.answers[id] === question.correct) row.correct += 1;
+      if (attempt.answers[question.id] === question.correct) row.correct += 1;
       domainScores.set(question.domain, row);
     }
-    const visible = activeQuestions.filter((question) => {
+    const visible = reviewed.filter((question) => {
       const chosen = attempt.answers[question.id];
       if (reviewFilter === "wrong") return chosen !== question.correct;
       if (reviewFilter === "marked") return attempt.marked.includes(question.id);
@@ -369,6 +383,7 @@ export function App() {
           <strong>{score.correct} / {score.total} · {score.percent}%</strong>
           <button className="secondary-button" type="button" onClick={exitReport}>Exit report</button>
         </header>
+        <StatusNotes storageError={storageError} notice={notice} />
         <section className="results-layout">
           <div className="score-card">
             <span className="eyebrow">{attempt.mode === "study" ? "Study run" : "Checked at the end"}</span>
@@ -464,6 +479,7 @@ export function App() {
           <button className="secondary-button" type="button" onClick={requestFinish}>Finish</button>
         </div>
       </header>
+      <StatusNotes storageError={storageError} notice={notice} />
       <div className="exam-layout">
         <nav className="navigator" aria-label="Questions">
           {activeQuestions.map((question, index) => {

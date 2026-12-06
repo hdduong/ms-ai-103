@@ -17,9 +17,16 @@ export type Mode = "study" | "exam";
 export type Screen = "welcome" | "exam" | "results";
 export type ReviewFilter = "all" | "wrong" | "marked";
 
+export type Score = {
+  correct: number;
+  total: number;
+  percent: number;
+};
+
 export type Attempt = {
   version: 1;
   reportId: string;
+  revision: number;
   mode: Mode;
   setId: string;
   questionIds: string[];
@@ -29,6 +36,9 @@ export type Attempt = {
   screen: "exam" | "results";
   startedAt: number;
   finishedAt?: number;
+  score?: Score;
+  bankRevision?: string;
+  snapshot?: Question[];
 };
 
 export type ReportArchive = {

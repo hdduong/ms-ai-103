@@ -7,10 +7,9 @@ That is layout, not a wording change. Stems, choices, and explanations stay as e
 from __future__ import annotations
 
 import json
+import os
 import re
 from pathlib import Path
-
-import pymupdf
 
 ROOT = Path(__file__).resolve().parents[1]
 PDF = ROOT.parent / "AI-102_to_AI-103_Mapped_Practice_Tests.pdf"
@@ -164,7 +163,23 @@ def parse_keys(doc: pymupdf.Document) -> dict[str, dict]:
     return keys
 
 
+def commit_bank(problems: list[str], bank: list, destination: Path) -> None:
+    """Write a validated bank atomically. Any problem leaves the previous file untouched."""
+    if problems:
+        raise SystemExit(1)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(f"{destination.name}.tmp")
+    try:
+        temporary.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(temporary, destination)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
 def main() -> None:
+    import pymupdf
+
     doc = pymupdf.open(PDF)
     questions = parse_questions(doc)
     keys = parse_keys(doc)
@@ -213,14 +228,11 @@ def main() -> None:
     if len(bank) != 260:
         problems.append(f"expected 260 questions, got {len(bank)}")
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(bank, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {len(bank)} questions to {OUT}")
     print(f"problems {len(problems)}")
     for problem in problems[:30]:
         print(problem)
-    if problems:
-        raise SystemExit(1)
+    commit_bank(problems, bank, OUT)
+    print(f"wrote {len(bank)} questions to {OUT}")
 
 
 if __name__ == "__main__":

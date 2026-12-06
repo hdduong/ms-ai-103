@@ -1,6 +1,7 @@
 @echo off
 cd /d "%~dp0"
 if not exist node_modules (
-  npm ci
+  call npm ci
+  if errorlevel 1 exit /b 1
 )
-npm run dev
+call npm run dev
