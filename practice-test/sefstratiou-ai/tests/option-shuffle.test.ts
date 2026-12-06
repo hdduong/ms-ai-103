@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Children, createElement, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { QuestionInput } from "../app/ExamSimulator";
+import {
+  moveOrderItem,
+  orderInsertIndex,
+  QuestionInput,
+  reorderOrderItem,
+} from "../app/ExamSimulator";
 
 import {
   createOptionOrderMap,
@@ -121,18 +126,29 @@ test("ordering questions never start solved, including when a shuffle would retu
   }
 });
 
-type MoveButtonProps = { children?: ReactNode; "aria-label"?: string; disabled?: boolean; onClick?: () => void };
+type MoveButtonProps = {
+  children?: ReactNode;
+  "aria-label"?: string;
+  className?: string;
+  disabled?: boolean;
+  onClick?: () => void;
+  onPointerDown?: (event: unknown) => void;
+};
 
-function moveButton(node: ReactNode, label: string): MoveButtonProps | undefined {
+function findElement(node: ReactNode, match: (props: MoveButtonProps) => boolean): MoveButtonProps | undefined {
   for (const child of Children.toArray(node)) {
     if (!isValidElement<MoveButtonProps>(child)) continue;
-    if (child.type === "button" && child.props["aria-label"] === label) return child.props;
-    const found = moveButton(child.props.children, label);
+    if (match(child.props)) return child.props;
+    const found = findElement(child.props.children, match);
     if (found) return found;
   }
 }
 
-test("ordering controls move the displayed steps, guard the ends and resume the saved sequence", () => {
+function moveButton(node: ReactNode, label: string) {
+  return findElement(node, (props) => props["aria-label"] === label);
+}
+
+test("ordering controls reorder without recording until the list is confirmed", () => {
   const question = questions.find((item) => item.type === "order");
   assert.ok(question);
   const initial = createOptionOrderMap([question], 123_456)[question.id];
@@ -142,16 +158,28 @@ test("ordering controls move the displayed steps, guard the ends and resume the 
     id,
     html: renderToStaticMarkup(createElement("span", null, text)),
   }));
-  const changes: string[][] = [];
+  let answer: string[] | undefined;
+  let draft: string[] | undefined;
+  const recorded: string[][] = [];
 
-  function input(answer?: string[]) {
+  function input() {
     return QuestionInput({
       question: question!,
       optionOrder: initial,
       answer,
+      draftOrder: draft,
       onSetAnswer(value) {
+        if (value == null) {
+          answer = undefined;
+          return;
+        }
         assert.ok(Array.isArray(value));
-        changes.push(value);
+        recorded.push(value);
+        answer = value;
+        draft = undefined;
+      },
+      onReorder(value) {
+        draft = value;
       },
       onSetMapAnswer: assert.fail,
       onToggleMulti: assert.fail,
@@ -159,13 +187,16 @@ test("ordering controls move the displayed steps, guard the ends and resume the 
   }
 
   function displayedIds(markup: string) {
-    const rows = markup.match(/<li>[\s\S]*?<\/li>/g) ?? [];
+    const rows = markup.match(/<li\b[\s\S]*?<\/li>/g) ?? [];
     return rows.map((row) => labels.find((label) => row.includes(label.html))?.id);
   }
 
   const fresh = input();
   const freshMarkup = renderToStaticMarkup(fresh);
   assert.match(freshMarkup, /Confirm this order/);
+  assert.doesNotMatch(freshMarkup, /Order recorded/);
+  assert.match(freshMarkup, /order-handle/);
+  assert.equal(findElement(fresh, (props) => props.onPointerDown !== undefined)?.onPointerDown instanceof Function, true);
   assert.deepEqual(displayedIds(freshMarkup), original);
   for (const label of ["Move item 1 up", `Move item ${initial.length} down`]) {
     const button = moveButton(fresh, label);
@@ -173,26 +204,79 @@ test("ordering controls move the displayed steps, guard the ends and resume the 
     assert.ok(button?.onClick);
     button.onClick();
   }
-  assert.deepEqual(changes, []);
+  assert.equal(answer, undefined);
+  assert.equal(draft, undefined);
+  assert.deepEqual(recorded, []);
 
   const down = moveButton(fresh, "Move item 1 down");
   assert.ok(down?.onClick);
   down.onClick();
   const expected = [original[1], original[0], ...original.slice(2)];
-  assert.deepEqual(changes, [expected]);
+  assert.deepEqual(draft, expected);
+  assert.equal(answer, undefined);
+  assert.deepEqual(recorded, []);
   assert.deepEqual(initial, original);
 
+  const moved = input();
+  const movedMarkup = renderToStaticMarkup(moved);
+  assert.match(movedMarkup, /Confirm this order/);
+  assert.doesNotMatch(movedMarkup, /Order recorded/);
+  assert.deepEqual(displayedIds(movedMarkup), expected);
+  const confirm = findElement(moved, (props) => props.className === "confirm-order");
+  assert.ok(confirm?.onClick);
+  confirm.onClick();
+  assert.deepEqual(answer, expected);
+  assert.equal(draft, undefined);
+  assert.deepEqual(recorded, [expected]);
+
   // Restore the same JSON value that the attempt stores and pass it back through QuestionInput.
-  const saved: string[] = JSON.parse(JSON.stringify(changes[0]));
-  const resumed = input(saved);
+  const saved: string[] = JSON.parse(JSON.stringify(answer));
+  answer = saved;
+  draft = undefined;
+  const resumed = input();
   const resumedMarkup = renderToStaticMarkup(resumed);
   assert.match(resumedMarkup, /Order recorded/);
+  assert.doesNotMatch(resumedMarkup, /Confirm this order/);
   assert.deepEqual(displayedIds(resumedMarkup), saved);
   const up = moveButton(resumed, "Move item 2 up");
   assert.ok(up?.onClick);
   up.onClick();
-  assert.deepEqual(changes, [expected, original]);
+  assert.equal(answer, undefined);
+  assert.deepEqual(draft, original);
+  assert.deepEqual(recorded, [expected]);
   assert.deepEqual(saved, expected);
+
+  const edited = input();
+  const editedMarkup = renderToStaticMarkup(edited);
+  assert.match(editedMarkup, /Confirm this order/);
+  assert.doesNotMatch(editedMarkup, /Order recorded/);
+  assert.deepEqual(displayedIds(editedMarkup), original);
+  const confirmAgain = findElement(edited, (props) => props.className === "confirm-order");
+  assert.ok(confirmAgain?.onClick);
+  confirmAgain.onClick();
+  assert.deepEqual(answer, original);
+  assert.equal(draft, undefined);
+  assert.deepEqual(recorded, [expected, original]);
+});
+
+test("build-list drop index uses row midpoints and reorder moves one item", () => {
+  const rows = [
+    { top: 0, height: 60 },
+    { top: 68, height: 60 },
+    { top: 136, height: 60 },
+    { top: 204, height: 60 },
+  ];
+  assert.equal(orderInsertIndex(rows, 10), 0);
+  assert.equal(orderInsertIndex(rows, 40), 1);
+  assert.equal(orderInsertIndex(rows, 250), 3);
+  assert.equal(orderInsertIndex([], 10), 0);
+  assert.deepEqual(reorderOrderItem(["a", "b", "c", "d"], 0, 3), ["b", "c", "d", "a"]);
+  assert.deepEqual(reorderOrderItem(["a", "b", "c", "d"], 3, 0), ["d", "a", "b", "c"]);
+  assert.deepEqual(reorderOrderItem(["a", "b", "c", "d"], 3, 2), ["a", "b", "d", "c"]);
+  assert.equal(reorderOrderItem(["a", "b", "c"], 1, 1), null);
+  assert.deepEqual(moveOrderItem(["a", "b", "c"], 0, 1), ["b", "a", "c"]);
+  assert.equal(moveOrderItem(["a", "b", "c"], 0, -1), null);
+  assert.equal(moveOrderItem(["a", "b", "c"], 2, 1), null);
 });
 
 test("code-completion choices are shuffled independently for every blank", () => {

@@ -421,6 +421,7 @@ export default function ExamSimulator() {
   const [currentSection, setCurrentSection] = useState<SectionId>("general");
   const [reviewSection, setReviewSection] = useState<SectionId>("general");
   const [answers, setAnswers] = useState<Record<number, QuestionAnswer>>({});
+  const [orderDrafts, setOrderDrafts] = useState<Record<number, string[]>>({});
   const [marked, setMarked] = useState<number[]>([]);
   const [comments, setComments] = useState<Record<number, string>>({});
   const [viewed, setViewed] = useState<number[]>([]);
@@ -768,6 +769,7 @@ export default function ExamSimulator() {
     setCurrentSection(nextSelection.sectionOrder[0]);
     setReviewSection(nextSelection.sectionOrder[0]);
     setAnswers({});
+    setOrderDrafts({});
     setMarked([]);
     setComments({});
     setViewed([]);
@@ -845,6 +847,7 @@ export default function ExamSimulator() {
     setCurrentSection(saved.currentSection);
     setReviewSection(saved.reviewSection);
     setAnswers(saved.answers ?? {});
+    setOrderDrafts({});
     setMarked(saved.marked ?? []);
     setComments(saved.comments ?? {});
     setViewed(
@@ -883,9 +886,29 @@ export default function ExamSimulator() {
     }
   }
 
-  function setAnswer(answer: QuestionAnswer) {
-    setAnswers((previous) => ({ ...previous, [currentId]: answer }));
+  function setAnswer(answer: QuestionAnswer | null) {
+    setAnswers((previous) => {
+      if (answer == null) {
+        if (!(currentId in previous)) return previous;
+        const next = { ...previous };
+        delete next[currentId];
+        return next;
+      }
+      return { ...previous, [currentId]: answer };
+    });
+    if (answer != null) {
+      setOrderDrafts((previous) => {
+        if (!(currentId in previous)) return previous;
+        const next = { ...previous };
+        delete next[currentId];
+        return next;
+      });
+    }
     setNotice("");
+  }
+
+  function reorderDraft(order: string[]) {
+    setOrderDrafts((previous) => ({ ...previous, [currentId]: order }));
   }
 
   function toggleMulti(id: string, limit: number) {
@@ -1480,8 +1503,10 @@ export default function ExamSimulator() {
               <QuestionInput
                 question={currentQuestion}
                 answer={answers[currentId]}
+                draftOrder={orderDrafts[currentId]}
                 optionOrder={optionOrderMap[currentQuestion.id]}
                 onSetAnswer={setAnswer}
+                onReorder={reorderDraft}
                 onToggleMulti={toggleMulti}
                 onSetMapAnswer={setMapAnswer}
               />
@@ -1616,18 +1641,135 @@ function ExamHeader({ current, total, remaining, mode, answered }: { current: nu
   );
 }
 
+export function moveOrderItem(order: readonly string[], index: number, direction: -1 | 1) {
+  const target = index + direction;
+  if (index < 0 || target < 0 || index >= order.length || target >= order.length) return null;
+  const next = [...order];
+  const current = next[index];
+  const neighbor = next[target];
+  if (current === undefined || neighbor === undefined) return null;
+  next[index] = neighbor;
+  next[target] = current;
+  return next;
+}
+
+export function reorderOrderItem(order: readonly string[], from: number, to: number) {
+  if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) return null;
+  const next = [...order];
+  const [item] = next.splice(from, 1);
+  if (item === undefined) return null;
+  next.splice(to, 0, item);
+  return next;
+}
+
+export function orderInsertIndex(
+  rows: readonly { top: number; height: number }[],
+  clientY: number,
+) {
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index];
+    if (row && clientY < row.top + row.height / 2) return index;
+  }
+  return Math.max(0, rows.length - 1);
+}
+
+let orderDragActive = false;
+
+function startOrderDrag(
+  event: React.PointerEvent<HTMLLIElement>,
+  index: number,
+  order: readonly string[],
+  onReorder: (next: string[]) => void,
+) {
+  if (orderDragActive || !event.isPrimary || event.button !== 0) return;
+  const origin = event.target instanceof Element ? event.target : null;
+  if (origin?.closest("button")) return;
+
+  const row = event.currentTarget;
+  const list = row.parentElement;
+  if (!list) return;
+
+  event.preventDefault();
+  orderDragActive = true;
+  const pointerId = event.pointerId;
+  const originY = event.clientY;
+  // Snapshot layout boxes before translating the row. Transformed rects follow the pointer and would skew the drop index.
+  const layout = [...list.children].flatMap((node) => {
+    if (!(node instanceof HTMLElement)) return [];
+    const rect = node.getBoundingClientRect();
+    return [{ top: rect.top, height: rect.height }];
+  });
+
+  row.classList.add("is-dragging");
+  try {
+    row.setPointerCapture(pointerId);
+  } catch {
+    // Pointer capture is unavailable for some synthetic events. Window listeners still finish the drag.
+  }
+
+  let finished = false;
+  const clearMarkers = () => {
+    row.classList.remove("is-dragging");
+    row.style.transform = "";
+    row.style.zIndex = "";
+    for (const node of list.children) node.classList.remove("is-drop-target");
+  };
+  const detach = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onCancel);
+  };
+  const finish = (clientY: number, commit: boolean) => {
+    if (finished) return;
+    finished = true;
+    orderDragActive = false;
+    clearMarkers();
+    detach();
+    if (!commit) return;
+    const next = reorderOrderItem(order, index, orderInsertIndex(layout, clientY));
+    if (next) onReorder(next);
+  };
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    if (ev.cancelable) ev.preventDefault();
+    row.style.transform = `translateY(${ev.clientY - originY}px)`;
+    row.style.zIndex = "2";
+    const to = orderInsertIndex(layout, ev.clientY);
+    [...list.children].forEach((node, rowIndex) => {
+      node.classList.toggle("is-drop-target", rowIndex === to && rowIndex !== index);
+    });
+  };
+  const onUp = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    // A click on the lower half of a row is still inside that row. Only a real drag should reorder.
+    finish(ev.clientY, Math.abs(ev.clientY - originY) >= 8);
+  };
+  const onCancel = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    finish(ev.clientY, false);
+  };
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onCancel);
+}
+
 export function QuestionInput({
   question,
   answer,
+  draftOrder,
   optionOrder,
   onSetAnswer,
+  onReorder,
   onToggleMulti,
   onSetMapAnswer,
 }: {
   question: Question;
   answer?: QuestionAnswer;
+  draftOrder?: string[];
   optionOrder?: OptionOrder;
-  onSetAnswer: (answer: QuestionAnswer) => void;
+  onSetAnswer: (answer: QuestionAnswer | null) => void;
+  onReorder: (order: string[]) => void;
   onToggleMulti: (id: string, limit: number) => void;
   onSetMapAnswer: (key: string, value: string) => void;
 }) {
@@ -1733,30 +1875,36 @@ export function QuestionInput({
 
   if (question.type === "order") {
     const initial = Array.isArray(optionOrder) ? optionOrder : question.options.map((option) => option.id);
-    const current = Array.isArray(answer) ? answer : initial;
-    function moveStep(index: number, target: number) {
-      if (current[index] === undefined || current[target] === undefined) return;
-      const next = [...current];
-      [next[index], next[target]] = [next[target], next[index]];
-      onSetAnswer(next);
+    const current = draftOrder ?? (Array.isArray(answer) ? answer : initial);
+    const recorded = Array.isArray(answer) && draftOrder === undefined;
+    function commitOrder(next: string[] | null) {
+      if (!next) return;
+      onReorder(next);
+      if (Array.isArray(answer)) onSetAnswer(null);
     }
     return (
       <div className="order-answer">
         <p className="answer-instruction">Move the items until they are in the correct order, then confirm the list.</p>
-        <ol>
+        <ol aria-label="Reorder the items. Drag a row or use the arrow buttons, then confirm the list.">
           {current.map((id, index) => (
-            <li key={id}>
+            <li
+              key={id}
+              draggable={false}
+              onDragStart={(event) => event.preventDefault()}
+              onPointerDown={(event) => startOrderDrag(event, index, current, commitOrder)}
+            >
+              <span className="order-handle" title="Drag to reorder" aria-hidden="true" />
               <span className="order-number">{index + 1}</span>
               <span>{optionText(question, id)}</span>
               <div>
-                <button aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => moveStep(index, index - 1)}>↑</button>
-                <button aria-label={`Move item ${index + 1} down`} disabled={index === current.length - 1} onClick={() => moveStep(index, index + 1)}>↓</button>
+                <button type="button" aria-label={`Move item ${index + 1} up`} disabled={index === 0} onClick={() => commitOrder(moveOrderItem(current, index, -1))}>↑</button>
+                <button type="button" aria-label={`Move item ${index + 1} down`} disabled={index === current.length - 1} onClick={() => commitOrder(moveOrderItem(current, index, 1))}>↓</button>
               </div>
             </li>
           ))}
         </ol>
-        {!Array.isArray(answer) && <button className="confirm-order" onClick={() => onSetAnswer(current)}>Confirm this order</button>}
-        {Array.isArray(answer) && <span className="order-confirmed">✓ Order recorded</span>}
+        {!recorded && <button type="button" className="confirm-order" onClick={() => onSetAnswer([...current])}>Confirm this order</button>}
+        {recorded && <span className="order-confirmed" role="status">✓ Order recorded</span>}
       </div>
     );
   }
