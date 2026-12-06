@@ -52,6 +52,12 @@ function formatElapsed(startedAt: number, now: number) {
   return `${minutes}:${remainder.toString().padStart(2, "0")}`;
 }
 
+function explanationClass(letter: ChoiceId, correct: ChoiceId, chosen?: ChoiceId) {
+  if (letter === correct) return "explanation is-correct";
+  if (letter === chosen) return "explanation is-chosen";
+  return "explanation";
+}
+
 function MicrosoftMark() {
   return (
     <span className="ms-mark" aria-hidden="true">
@@ -258,7 +264,7 @@ export function App() {
         <header className="entry-header">
           <div className="brand-lockup">
             <MicrosoftMark />
-            <span>Mapped practice tests</span>
+            <span className="brand-name">Mapped practice tests</span>
           </div>
           <span className="header-code">CC-103</span>
         </header>
@@ -282,7 +288,7 @@ export function App() {
             <div className="practice-badge">Local mapped set</div>
             <h2>Choose a set</h2>
             <div className="set-list" role="radiogroup" aria-label="Practice set">
-              <label className={selectedSet === "all" ? "set-option selected" : "set-option"}>
+              <label className={selectedSet === "all" ? "set-option set-all selected" : "set-option set-all"}>
                 <input
                   type="radio"
                   name="practice-set"
@@ -305,14 +311,14 @@ export function App() {
                 </label>
               ))}
             </div>
-            <button className="mode-card" type="button" onClick={() => begin("study")}>
+            <button className="mode-card mode-study" type="button" onClick={() => begin("study")}>
               <span className="mode-icon light">∞</span>
               <span>
                 <strong>Study run</strong>
                 <small>Explanation after each answer · {setLabel(selectedSet)}</small>
               </span>
             </button>
-            <button className="mode-card" type="button" onClick={() => begin("exam")}>
+            <button className="mode-card mode-exam" type="button" onClick={() => begin("exam")}>
               <span className="mode-icon">End</span>
               <span>
                 <strong>Check at the end</strong>
@@ -320,7 +326,7 @@ export function App() {
               </span>
             </button>
             {savedAttempt && (
-              <button className="resume-button" type="button" onClick={() => resume(savedAttempt)}>
+              <button className="resume-button resume-attempt" type="button" onClick={() => resume(savedAttempt)}>
                 <span>Resume saved attempt</span>
                 <small>
                   {savedAttempt.mode === "study" ? "Study run" : "Check at the end"} · {setLabel(savedAttempt.setId)} · question {savedAttempt.index + 1} of {savedAttempt.questionIds.length}
@@ -329,23 +335,30 @@ export function App() {
             )}
             {reports.length > 0 && (
               <div className="saved-reports">
-                <span>Saved reports</span>
-                {reports.map((report) => {
-                  const score = displayScore(report, questions);
-                  return (
-                    <div className="saved-report" key={report.reportId}>
-                      <button className="resume-button" type="button" onClick={() => resume(report)}>
-                        <span>{setLabel(report.setId)}</span>
-                        <small>
-                          {report.mode === "study" ? "Study" : "Exam"} · {formatWhen(report.finishedAt ?? report.startedAt)} · {score.correct}/{score.total}
-                        </small>
-                      </button>
-                      <button className="report-delete" type="button" onClick={() => deleteReport(report.reportId)}>
-                        Delete
-                      </button>
-                    </div>
-                  );
-                })}
+                <div className="saved-reports-head">
+                  <span>Saved reports</span>
+                </div>
+                <div className="saved-report-list">
+                  {reports.map((report) => {
+                    const score = displayScore(report, questions);
+                    return (
+                      <div className="saved-report" key={report.reportId}>
+                        <button className="resume-button" type="button" onClick={() => resume(report)}>
+                          <span className="report-copy">
+                            <span>{setLabel(report.setId)}</span>
+                            <small>
+                              {report.mode === "study" ? "Study" : "Exam"} · {formatWhen(report.finishedAt ?? report.startedAt)}
+                            </small>
+                          </span>
+                          <strong className="report-score">{score.correct}/{score.total}</strong>
+                        </button>
+                        <button className="report-delete" type="button" onClick={() => deleteReport(report.reportId)}>
+                          Delete
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
                 <small>Reports stay in this browser until you delete them.</small>
               </div>
             )}
@@ -378,19 +391,29 @@ export function App() {
         <header className="exam-header">
           <div className="brand-lockup">
             <MicrosoftMark />
-            <span>{setLabel(attempt.setId)}</span>
+            <span className="brand-name">{setLabel(attempt.setId)}</span>
           </div>
-          <strong>{score.correct} / {score.total} · {score.percent}%</strong>
+          <strong className="header-score">{score.correct} / {score.total} · {score.percent}%</strong>
           <button className="secondary-button" type="button" onClick={exitReport}>Exit report</button>
         </header>
         <StatusNotes storageError={storageError} notice={notice} />
         <section className="results-layout">
           <div className="score-card">
-            <span className="eyebrow">{attempt.mode === "study" ? "Study run" : "Checked at the end"}</span>
-            <h1>{score.percent}%</h1>
-            <p>{score.correct} correct of {score.total}. Unanswered questions count as incorrect.</p>
-            <table>
+            <div className="score-lead">
+              <div>
+                <span className="eyebrow">{attempt.mode === "study" ? "Study run" : "Checked at the end"}</span>
+                <h1>{score.percent}%</h1>
+              </div>
+              <p className="score-summary">{score.correct} correct of {score.total}. Unanswered questions count as incorrect.</p>
+            </div>
+            <table className="domain-table">
               <caption className="sr-only">Score by domain</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Domain</th>
+                  <th scope="col">Score</th>
+                </tr>
+              </thead>
               <tbody>
                 {[...domainScores.entries()].map(([domain, row]) => (
                   <tr key={domain}>
@@ -400,57 +423,88 @@ export function App() {
                 ))}
               </tbody>
             </table>
-            <div className="filter-row" role="group" aria-label="Review filter">
-              {(["wrong", "marked", "all"] as ReviewFilter[]).map((filter) => (
-                <button
-                  key={filter}
-                  type="button"
-                  className={reviewFilter === filter ? "filter selected" : "filter"}
-                  onClick={() => setReviewFilter(filter)}
-                >
-                  {filter === "wrong" ? "Wrong" : filter === "marked" ? "Marked" : "All"}
-                </button>
-              ))}
-            </div>
           </div>
-          <div className="review-list">
+          <div className="review-panel">
+            <div className="review-toolbar">
+              <span className="section-label">Review</span>
+              <div className="filter-row" role="group" aria-label="Review filter">
+                {(["wrong", "marked", "all"] as ReviewFilter[]).map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    className={reviewFilter === filter ? "filter selected" : "filter"}
+                    onClick={() => setReviewFilter(filter)}
+                  >
+                    {filter === "wrong" ? "Wrong" : filter === "marked" ? "Marked" : "All"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="review-list">
             {visible.length === 0 && <p className="muted">Nothing in this filter.</p>}
             {visible.map((question) => {
               const chosen = attempt.answers[question.id];
               const right = chosen === question.correct;
+              const chosenChoice = question.choices.find((choice) => choice.id === chosen);
+              const correctChoice = question.choices.find((choice) => choice.id === question.correct);
               return (
                 <article key={question.id} className={right ? "review-item correct" : "review-item incorrect"}>
                   <header>
-                    <span>{question.id}</span>
-                    <strong>{right ? "Correct" : chosen ? "Incorrect" : "Unanswered"}</strong>
+                    <span className="review-id">{question.id}</span>
+                    <strong className="review-verdict">{right ? "Correct" : chosen ? "Incorrect" : "Unanswered"}</strong>
                   </header>
-                  <p className="stem">{question.stem}</p>
-                  <ol className="choice-list review-choices">
-                    {question.choices.map((choice) => {
-                      const classes = ["choice"];
-                      if (choice.id === question.correct) classes.push("is-correct");
-                      if (choice.id === chosen) classes.push("is-selected");
-                      if (choice.id === chosen && choice.id !== question.correct) classes.push("is-wrong");
-                      return (
-                        <li key={choice.id} className={classes.join(" ")}>
-                          <span className="letter">{choice.id}</span>
-                          <span>{choice.text}</span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                  <p className="meta">{question.domain} / {question.action}</p>
-                  <div className="explanations">
-                    {CHOICE_IDS.map((letter) => (
-                      <p key={letter}>
-                        <strong>{letter}.</strong> {question.explanations[letter]}
-                      </p>
-                    ))}
+                  <div className="review-body">
+                    <p className="stem">{question.stem}</p>
+                    <div className="answer-compare">
+                      <div className={right ? "compare yours right" : chosen ? "compare yours wrong" : "compare yours open"}>
+                        <span>Your answer</span>
+                        <p>
+                          {chosenChoice ? (
+                            <>
+                              <strong>{chosenChoice.id}.</strong> {chosenChoice.text}
+                            </>
+                          ) : (
+                            "Unanswered"
+                          )}
+                        </p>
+                      </div>
+                      <div className="compare key">
+                        <span>Correct answer</span>
+                        <p>
+                          <strong>{question.correct}.</strong> {correctChoice?.text}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="section-label">Choices</span>
+                    <ol className="choice-list review-choices">
+                      {question.choices.map((choice) => {
+                        const classes = ["choice"];
+                        if (choice.id === question.correct) classes.push("is-correct");
+                        if (choice.id === chosen) classes.push("is-selected");
+                        if (choice.id === chosen && choice.id !== question.correct) classes.push("is-wrong");
+                        return (
+                          <li key={choice.id} className={classes.join(" ")}>
+                            <span className="letter">{choice.id}</span>
+                            <span className="choice-text">{choice.text}</span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                    <p className="meta review-meta">{question.domain} / {question.action}</p>
+                    <div className="explanations">
+                      <span className="section-label">Explanations</span>
+                      {CHOICE_IDS.map((letter) => (
+                        <p key={letter} className={explanationClass(letter, question.correct, chosen)}>
+                          <strong>{letter}.</strong> {question.explanations[letter]}
+                        </p>
+                      ))}
+                    </div>
+                    <a className="learn-link" href={question.learnUrl} target="_blank" rel="noreferrer">Microsoft Learn reference</a>
                   </div>
-                  <a href={question.learnUrl} target="_blank" rel="noreferrer">Microsoft Learn reference</a>
                 </article>
               );
             })}
+            </div>
           </div>
         </section>
       </main>
@@ -468,42 +522,30 @@ export function App() {
       <header className="exam-header">
         <div className="brand-lockup">
           <MicrosoftMark />
-          <span>{setLabel(attempt.setId)}</span>
+          <span className="brand-name">{setLabel(attempt.setId)}</span>
         </div>
-        <div className="exam-progress">
-          <strong>{attempt.index + 1} of {attempt.questionIds.length}</strong>
-          <span>{current.id}</span>
-        </div>
-        <div className="exam-tools">
-          <span className="elapsed" aria-label="Elapsed time">{formatElapsed(attempt.startedAt, now)}</span>
-          <button className="secondary-button" type="button" onClick={requestFinish}>Finish</button>
-        </div>
+        <dl className="exam-status">
+          <div>
+            <dt>Question</dt>
+            <dd>{attempt.index + 1} of {attempt.questionIds.length}</dd>
+          </div>
+          <div>
+            <dt>ID</dt>
+            <dd>{current.id}</dd>
+          </div>
+          <div>
+            <dt>Elapsed</dt>
+            <dd className="elapsed">{formatElapsed(attempt.startedAt, now)}</dd>
+          </div>
+        </dl>
+        <button className="secondary-button finish-button" type="button" onClick={requestFinish}>Finish</button>
       </header>
       <StatusNotes storageError={storageError} notice={notice} />
       <div className="exam-layout">
-        <nav className="navigator" aria-label="Questions">
-          {activeQuestions.map((question, index) => {
-            const answered = Boolean(attempt.answers[question.id]);
-            const marked = attempt.marked.includes(question.id);
-            const classes = ["nav-item"];
-            if (index === attempt.index) classes.push("current");
-            if (answered) classes.push("answered");
-            if (marked) classes.push("marked");
-            if (attempt.mode === "study" && answered) {
-              classes.push(attempt.answers[question.id] === question.correct ? "right" : "miss");
-            }
-            return (
-              <button key={question.id} type="button" className={classes.join(" ")} onClick={() => goTo(index)}>
-                <span className="sr-only">{question.id}</span>
-                {index + 1}
-              </button>
-            );
-          })}
-        </nav>
         <section className="question-card" aria-labelledby="question-stem">
           <div className="question-kicker">
             <span>{current.setTitle}</span>
-            <span>{current.id}</span>
+            <span className="question-id">{current.id}</span>
           </div>
           <h1 id="question-stem">{current.stem}</h1>
           <div className="choice-list" role="radiogroup" aria-label={current.id}>
@@ -522,48 +564,71 @@ export function App() {
                   onClick={() => choose(choice.id)}
                 >
                   <span className="letter">{choice.id}</span>
-                  <span>{choice.text}</span>
+                  <span className="choice-text">{choice.text}</span>
                 </button>
               );
             })}
           </div>
           {showFeedback && (
             <div className={selected === current.correct ? "feedback correct" : "feedback incorrect"} role="status">
-              <strong>{selected === current.correct ? "Correct" : `Correct choice ${current.correct}`}</strong>
+              <strong className="verdict">{selected === current.correct ? "Correct" : `Correct choice ${current.correct}`}</strong>
               <p className="meta">{current.domain} / {current.action}</p>
-              {CHOICE_IDS.map((letter) => (
-                <p key={letter}>
-                  <strong>{letter}.</strong> {current.explanations[letter]}
-                </p>
-              ))}
-              <a href={current.learnUrl} target="_blank" rel="noreferrer">Microsoft Learn reference</a>
+              <div className="explanations">
+                <span className="section-label">Explanations</span>
+                {CHOICE_IDS.map((letter) => (
+                  <p key={letter} className={explanationClass(letter, current.correct, selected)}>
+                    <strong>{letter}.</strong> {current.explanations[letter]}
+                  </p>
+                ))}
+              </div>
+              <a className="learn-link" href={current.learnUrl} target="_blank" rel="noreferrer">Microsoft Learn reference</a>
             </div>
           )}
           <footer className="question-actions">
-            <button className="secondary-button" type="button" onClick={() => goTo(attempt.index - 1)} disabled={attempt.index === 0}>
+            <button className="secondary-button action-previous" type="button" onClick={() => goTo(attempt.index - 1)} disabled={attempt.index === 0}>
               Previous
             </button>
-            <button className={attempt.marked.includes(current.id) ? "secondary-button marked" : "secondary-button"} type="button" onClick={toggleMarked}>
+            <button className={attempt.marked.includes(current.id) ? "secondary-button action-mark marked" : "secondary-button action-mark"} type="button" onClick={toggleMarked}>
               {attempt.marked.includes(current.id) ? "Marked" : "Mark for review"}
             </button>
             {attempt.index < attempt.questionIds.length - 1 ? (
-              <button className="primary-button" type="button" onClick={() => goTo(attempt.index + 1)}>Next</button>
+              <button className="primary-button action-next" type="button" onClick={() => goTo(attempt.index + 1)}>Next</button>
             ) : (
-              <button className="primary-button" type="button" onClick={requestFinish}>Finish</button>
+              <button className="primary-button action-next" type="button" onClick={requestFinish}>Finish</button>
             )}
           </footer>
         </section>
+        <nav className="navigator" aria-label="Questions">
+          <span className="nav-label">Questions</span>
+          {activeQuestions.map((question, index) => {
+            const answered = Boolean(attempt.answers[question.id]);
+            const marked = attempt.marked.includes(question.id);
+            const classes = ["nav-item"];
+            if (index === attempt.index) classes.push("current");
+            if (answered) classes.push("answered");
+            if (marked) classes.push("marked");
+            if (attempt.mode === "study" && answered) {
+              classes.push(attempt.answers[question.id] === question.correct ? "right" : "miss");
+            }
+            return (
+              <button key={question.id} type="button" className={classes.join(" ")} onClick={() => goTo(index)}>
+                <span className="sr-only">{question.id}</span>
+                {index + 1}
+              </button>
+            );
+          })}
+        </nav>
       </div>
       {finishPrompt && (
         <div className="dialog-backdrop" role="presentation">
           <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="finish-title">
             <h2 id="finish-title">Finish {setLabel(attempt.setId)}?</h2>
-            <p>
+            <p className={unanswered === 0 ? "dialog-note" : "dialog-note warn"}>
               {unanswered === 0
                 ? "The report keeps this attempt until you delete it."
                 : `${unanswered} unanswered question${unanswered === 1 ? "" : "s"} will be counted incorrect.`}
             </p>
-            <div className="question-actions">
+            <div className="dialog-actions">
               <button className="secondary-button" type="button" onClick={() => setFinishPrompt(false)}>Keep going</button>
               <button className="primary-button" type="button" onClick={finish}>Open report</button>
             </div>
